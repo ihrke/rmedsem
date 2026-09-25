@@ -1,0 +1,127 @@
+# Extractors for models estimated with lavaan (see ?`rmedsem-backends`)
+
+#' Stop for multi-group and multilevel lavaan or blavaan models
+#' @param mod a fitted `lavaan` or `blavaan` model
+#' @return `NULL` (invisibly)
+#' @noRd
+check_lavaan_groups <- function(mod){
+  if (lavaan::lavInspect(mod, "ngroups") > 1)
+    stop("Multi-group models are not supported by rmedsem().", call.=FALSE)
+  if (lavaan::lavInspect(mod, "nlevels") > 1)
+    stop("Multilevel models are not supported by rmedsem().", call.=FALSE)
+  invisible(NULL)
+}
+
+#' Variables and regression paths of a lavaan or blavaan model
+#' @param mod a fitted `lavaan` or `blavaan` model
+#' @param package the name of the package
+#' @return see `med_structure()`
+#' @noRd
+lavaan_structure <- function(mod, package){
+  pt <- lavaan::parTable(mod)
+  model.rows <- pt$op %in% c("=~", "~", "~~")
+  list(package=package,
+       vars=unique(c(pt$lhs[model.rows], pt$rhs[model.rows])),
+       paths=pt[pt$op == "~", c("lhs", "rhs")])
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_check.lavaan <- function(mod, ...){
+  check_lavaan_groups(mod)
+  if (!lavaan::lavInspect(mod, "converged"))
+    warning("The lavaan model did not converge; results may not be trustworthy.",
+            call.=FALSE)
+  invisible(NULL)
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_structure.lavaan <- function(mod, ...)
+  lavaan_structure(mod, "lavaan")
+
+#' @rdname rmedsem-backends
+#' @export
+med_estimates.lavaan <- function(mod, paths, standardized = TRUE, ...){
+  if (standardized) {
+    V <- lavaan::lavInspect(mod, what="vcov.std.all")
+    tab <- lavaan::standardizedsolution(mod)
+    tab$est <- tab$est.std
+  } else {
+    V <- lavaan::vcov(mod)
+    tab <- lavaan::parameterEstimates(mod)
+  }
+  pt <- lavaan::parTable(mod)
+  names <- mapply(\(l, r) vcov_name(pt, l, r), paths$lhs, paths$rhs)
+  estimates_list(tab, path_rows(tab, paths), V[names, names, drop=FALSE], standardized)
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
+  if (lavaan::lavInspect(mod, "options")$se != "bootstrap")
+    return(NULL)
+  if (standardized) {
+    # the standardized solution of each bootstrap sample (lavaan >= 0.6-13)
+    tab <- lavaan::standardizedsolution(mod)
+    draws <- attr(tab, "boot_std")
+    if (is.null(draws))
+      draws <- attr(tab, "boot.std")
+    if (is.null(draws)) {
+      warning("The standardized bootstrap samples are not available in this lavaan ",
+              "version; the Monte-Carlo test is used instead.", call.=FALSE)
+      return(NULL)
+    }
+    draws <- draws[, path_rows(tab, paths), drop=FALSE]
+  } else {
+    pt <- lavaan::parTable(mod)
+    draws <- lavaan::lavInspect(mod, "boot")
+    error.idx <- attr(draws, "error.idx")
+    if (length(error.idx) > 0)
+      draws <- draws[-error.idx, , drop=FALSE]
+    draws <- draws[, pt$free[path_rows(pt, paths)], drop=FALSE]
+  }
+  draws_matrix(draws, "bootstrap")
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_nobs.lavaan <- function(mod)
+  lavaan::nobs(mod)
+
+
+#' @rdname rmedsem-backends
+#' @export
+med_check.blavaan <- function(mod, ...){
+  if (!requireNamespace("blavaan", quietly = TRUE))
+    stop("Package 'blavaan' is required for this model. Please install it.", call.=FALSE)
+  check_lavaan_groups(mod)
+  if (max(blavaan::blavInspect(mod, "rhat")) > 1.05)
+    warning("Some Rhat>1.05, check convergence!", call.=FALSE)
+  invisible(NULL)
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_structure.blavaan <- function(mod, ...)
+  lavaan_structure(mod, "blavaan")
+
+#' @rdname rmedsem-backends
+#' @export
+med_estimates.blavaan <- function(mod, paths, standardized = TRUE, ...){
+  draws <- med_draws(mod, paths)
+  list(coef=data.frame(lhs=paths$lhs, rhs=paths$rhs,
+                       est=colMeans(draws), se=apply(draws, 2, stats::sd),
+                       pvalue=pmin(colMeans(draws > 0), colMeans(draws < 0))),
+       vcov=stats::cov(draws), standardized=TRUE,
+       prior=list(beta=blavaan::blavInspect(mod, "dp")["beta"]))
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_draws.blavaan <- function(mod, paths, standardized = TRUE, ...){
+  # always standardized
+  draws <- blavaan::standardizedposterior(mod)
+  draws_matrix(draws[, sprintf("%s~%s", paths$lhs, paths$rhs), drop=FALSE],
+               "posterior")
+}

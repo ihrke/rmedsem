@@ -1,0 +1,79 @@
+# Extractors for models estimated with cSEM (see ?`rmedsem-backends`)
+
+#' @rdname rmedsem-backends
+#' @export
+med_check.cSEMResults <- function(mod, ...){
+  if (!requireNamespace("cSEM", quietly = TRUE))
+    stop("Package 'cSEM' is required for this model. Please install it.", call.=FALSE)
+  if (!inherits(mod, "cSEMResults_default"))
+    stop("Only single-group, first-order cSEM models (class 'cSEMResults_default') ",
+         "are supported by rmedsem().", call.=FALSE)
+  invisible(NULL)
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_structure.cSEMResults <- function(mod, ...){
+  structural <- mod$Information$Model$structural
+  path.idx <- which(structural == 1, arr.ind = TRUE)
+  list(package="cSEM", vars=rownames(structural),
+       paths=data.frame(lhs=rownames(structural)[path.idx[, 1]],
+                        rhs=colnames(structural)[path.idx[, 2]]))
+}
+
+#' @rdname rmedsem-backends
+#' @param nbootstrap (`cSEMResults`) the number of bootstrap samples
+#'   (default 1000)
+#' @param seed (`cSEMResults`) `NULL` (default) or a non-negative integer,
+#'   the seed for the bootstrap. If `NULL`, the seed is drawn from R's random
+#'   number generator, so that results can be reproduced with [set.seed()].
+#' @export
+med_prepare.cSEMResults <- function(mod, nbootstrap = 1000, seed = NULL, ...){
+  check_count(nbootstrap, "nbootstrap", min=2)
+  if (!is.null(seed))
+    check_count(seed, "seed", min=0)
+  # cSEM re-seeds its RNG if no seed is given, which would make set.seed()
+  # ineffective; draw the seed from R's RNG instead
+  if (is.null(seed))
+    seed <- sample.int(.Machine$integer.max, 1)
+  cSEM::resamplecSEMResults(mod, .force = TRUE, .R = nbootstrap,
+                            .resample_method = "bootstrap", .seed = seed)
+}
+
+#' Bootstrap samples of the path coefficients of a cSEM model
+#' @param mod a `cSEMResults` object
+#' @param paths data frame with columns `lhs` and `rhs`
+#' @param ... passed to `med_prepare()` if `mod` has not been resampled
+#' @return matrix, one column per path
+#' @noRd
+csem_resampled <- function(mod, paths, ...){
+  if (!inherits(mod, "cSEMResults_resampled"))
+    mod <- med_prepare(mod, ...)
+  draws <- mod$Estimates$Estimates_resample$Estimates1$Path_estimates$Resampled
+  draws[, sprintf("%s ~ %s", paths$lhs, paths$rhs), drop=FALSE]
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_estimates.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
+  if (!inherits(mod, "cSEMResults_resampled"))
+    mod <- med_prepare(mod, ...)
+  tab <- cSEM::summarize(mod)$Estimates$Path_estimates
+  rows <- match(sprintf("%s ~ %s", paths$lhs, paths$rhs), tab$Name)
+  # see https://github.com/FloSchuberth/cSEM/issues/542 for the
+  # variance-covariance matrix of the path estimates based on bootstrapping
+  list(coef=data.frame(lhs=paths$lhs, rhs=paths$rhs, est=tab$Estimate[rows],
+                       se=tab$Std_err[rows], pvalue=tab$p_value[rows]),
+       vcov=unname(stats::cov(csem_resampled(mod, paths))),
+       standardized=TRUE)
+}
+
+#' @rdname rmedsem-backends
+#' @export
+med_draws.cSEMResults <- function(mod, paths, standardized = TRUE, ...)
+  draws_matrix(csem_resampled(mod, paths, ...), "bootstrap")
+
+#' @rdname rmedsem-backends
+#' @export
+med_nobs.cSEMResults <- function(mod)
+  nrow(mod$Information$Data)
