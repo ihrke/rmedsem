@@ -117,3 +117,24 @@ test_that("modsem: moderation output fits into 80 characters", {
   expect_lte(max(nchar(output)), 80)
   expect_true(any(grepl("95% CI = \\[", output)))
 })
+
+
+test_that("modsem: product-indicator models work unstandardized", {
+  skip_on_cran()
+  skip_if_not_installed("modsem")
+
+  m <- "
+    OwnLook =~ smv_attr_face + smv_attr_body + smv_sexy
+    SelfEst =~ ses_satis + ses_qualities + ses_able_todo
+    MentWell =~ mwb_optimistic + mwb_useful + mwb_energy
+    SelfEst ~ OwnLook
+    MentWell ~ OwnLook + SelfEst
+  "
+  est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
+  out <- rmedsem(est, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
+                 standardized = FALSE)
+  pt <- modsem::parameter_estimates(est)
+  b <- function(l, r) pt$est[pt$lhs == l & pt$op == "~" & pt$rhs == r]
+  expect_false(out$standardized)
+  expect_equal(out$sobel[["coef"]], b("SelfEst", "OwnLook") * b("MentWell", "SelfEst"))
+})

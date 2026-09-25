@@ -1,6 +1,6 @@
 Package: rmedsem
 Title: Statistical Mediation Analysis for SEMs
-Version: 1.1.1
+Version: 1.2.0
 Authors@R: c(
     person("Mehmet", "Mehmetoglu", email="mehmet.mehmetoglu@ntnu.no", role = c("aut"),
            comment = c(ORCID = "0000-0002-6092-8551")),
@@ -22,6 +22,9 @@ Description: Conducts mediation analysis for structural equation models (SEM)
     and Upsilon of Lachowicz, Preacher and Kelley (2018)
     <doi:10.1037/met0000165>. Results can be summarized, extracted with
     standard methods such as summary(), coef() and confint(), and plotted.
+    The computations are generic: support for further estimation packages
+    is added with a small set of extractor functions, and further tests of
+    the indirect effect with a single test function.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -39,9 +42,12 @@ Suggests:
     blavaan,
     cSEM,
     HDInterval,
+    knitr,
     modsem,
     plssem (>= 0.1.4),
+    rmarkdown,
     testthat (>= 3.0.0)
+VignetteBuilder: knitr
 Config/Needs/website: semPlot, rmarkdown
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

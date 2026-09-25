@@ -1,3 +1,68 @@
+# rmedsem 1.2.0
+
+The package was restructured so that all computations are generic, following
+the comments of the editor of the Journal of Statistical Software.
+
+## Breaking changes
+
+* `rmedsem()` is no longer an S3 generic. It is a single function that runs
+  the same steps for all models; the methods `rmedsem.lavaan()`,
+  `rmedsem.blavaan()`, `rmedsem.cSEMResults()`, `rmedsem.modsem()`,
+  `rmedsem.PlsModel()` and `rmedsem.default()` were removed. Calls of
+  `rmedsem()` are unchanged.
+* All results have the single class `"rmedsem"`. The classes
+  `rmedsem_lavaan`, `rmedsem_cSEM`, `rmedsem_blavaan`, `rmedsem_modsem` and
+  `rmedsem_plssem` and the methods `print.rmedsem_blavaan()` and
+  `print.rmedsem_modsem()` were removed; `print.rmedsem()` prints posterior
+  summaries and moderation effects where present.
+* The total effect is tested with the same method as the indirect effect for
+  the Zhao, Lynch & Chen approach (`zlc.method`) for all backends, and its
+  estimate is the point estimate a * b + c. For `lavaan` and `modsem`, the
+  estimate was the mean of the Monte-Carlo samples before.
+* The z-value of the Monte-Carlo test is based on the point estimate of the
+  indirect effect (before: the mean of the Monte-Carlo samples), as for the
+  bootstrap test. The Monte-Carlo samples are drawn from the joint
+  distribution of all paths, so Monte-Carlo results differ from rmedsem 1.1.1
+  within Monte-Carlo error for a given seed.
+* cSEM: the bootstrap test of the indirect effect is computed from the
+  bootstrap samples of the paths instead of being read from cSEM's table of
+  indirect effects. The estimates, standard errors and intervals are
+  unchanged.
+* modsem: the index of moderated mediation and the total moderation effect
+  have percentile intervals from the Monte-Carlo samples (before:
+  normal-theory intervals). Moderation paths that are not in the model have
+  a p-value of `NA` (before: 0).
+* `summary()` returns `p.threshold = NULL` if the type of mediation was not
+  classified (e.g., for `blavaan`).
+
+## New features
+
+* Backends are defined by extractor generics (`?"rmedsem-backends"`):
+  `med_structure()` and `med_estimates()` (required), and `med_draws()`,
+  `med_check()`, `med_prepare()` and `med_nobs()` (optional). A new
+  estimation package is supported by writing methods for its model class.
+* The tests are exported functions with a common signature
+  (`?"rmedsem-inference"`): `med_test_sobel()`, `med_test_delta()`,
+  `med_test_montecarlo()`, `med_test_bootstrap()` and `med_test_posterior()`.
+  Effects are functions of the path coefficients (`med_effect()`,
+  `med_effects()`).
+* New argument `inference` of `rmedsem()` to choose the tests of the
+  indirect effect, including user-defined test functions (e.g.,
+  `inference = list("sobel", "delta", qb = my_test)`).
+* lavaan: models fitted with `se = "bootstrap"` are tested with the
+  nonparametric bootstrap of lavaan (standardized or unstandardized).
+* Moderated mediation (`moderator`) works for all backends whose models
+  contain the interaction terms, e.g. `plssem` models and `lavaan` models
+  with product-indicator latent variables.
+* The type of mediation is computed once and stored in
+  `res$classification`.
+* New vignette "Adding a backend and an inference method".
+
+## Bug fixes
+
+* modsem: unstandardized estimates of models estimated with the
+  product-indicator approach (`modsem_pi`) did not work.
+
 # rmedsem 1.1.1
 
 * New backend for PLS-SEM and PLSc-SEM models estimated with [plssem](https://kss2k.github.io/plssem/)  
