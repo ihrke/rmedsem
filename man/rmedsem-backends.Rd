@@ -187,7 +187,7 @@ the other extractors, e.g. re-estimated with bootstrap samples (as for
 \code{cSEMResults}, which uses the arguments \code{nbootstrap} and \code{seed}). The
 default returns \code{mod} unchanged.}
 \item{\code{med_nobs(mod)}}{The number of observations. The default calls
-\code{\link[stats:nobs]{stats::nobs()}}.}
+\code{\link[stats:nobs]{stats::nobs()}} and returns \code{NULL} if that fails.}
 }
 \code{\link[=rmedsem]{rmedsem()}} calls \code{med_check()}, \code{med_structure()}, \code{med_prepare()},
 \code{med_estimates()} and \code{med_draws()} in this order. Arguments in \code{...} of

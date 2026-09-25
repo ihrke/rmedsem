@@ -48,7 +48,7 @@ check that the stored intervals have the requested level.}
 \item{indent}{an integer, the number of spaces to indent}
 
 \item{ci_moderation}{a logical, whether to print confidence intervals for
-the moderation effects (moderated mediation with \code{modsem} only)}
+the moderation effects (moderated mediation only)}
 }
 \value{
 \code{print()} returns \code{x} invisibly.
@@ -60,7 +60,8 @@ elements
 from \code{object}.}
 \item{\code{ci.type}}{type of the intervals: \code{"CI"} or, for \code{blavaan} models
 fitted with \code{hdi = TRUE}, \code{"HDI"}.}
-\item{\code{p.threshold}}{the p-value threshold (\code{NULL} for \code{blavaan} models).}
+\item{\code{p.threshold}}{the p-value threshold (\code{NULL} if the type of
+mediation was not classified, e.g. for \code{blavaan} models).}
 \item{\code{effects}}{a data frame with columns \code{effect}, \code{method},
 \code{estimate}, \code{se}, \code{zval}, \code{pval}, \code{lower} and \code{upper}; \code{NA} where a
 quantity is not available. For \code{blavaan} models, \code{pval} is the
@@ -103,9 +104,9 @@ Print, summarize and extract the results of \code{\link[=rmedsem]{rmedsem()}}.
 \code{print()} gives a detailed, step-by-step description of the results: a
 table of the tests of the indirect effect (one column per estimation
 method), the steps and conclusions of the Baron and Kenny and/or Zhao,
-Lynch & Chen approaches, and the effect sizes. For \code{blavaan} models, the
-table reports posterior summaries instead; for moderated mediation with
-\code{modsem}, the moderation effects are printed in addition.
+Lynch & Chen approaches, and the effect sizes. For posterior summaries
+(\code{blavaan}), the table reports posterior summaries instead; for moderated
+mediation, the moderation effects are printed in addition.
 
 \code{summary()} collects the same results in compact form: a table of the
 indirect (for each estimation method), direct and total effects, the type
@@ -123,17 +124,9 @@ The indirect effect is estimated with several methods (see
 \code{object$est.methods}), which all give the same point estimate but
 different standard errors and intervals. By default, \code{coef()} and
 \code{confint()} use the method that also underlies the Zhao, Lynch & Chen
-approach: \code{"montc"} (Monte-Carlo) for \code{lavaan} and \code{modsem}, \code{"boot"}
-(bootstrap) for \code{cSEM} and \code{plssem}, and \code{"bayes"} for \code{blavaan}.
-}
-
-\section{Extending the printed output}{
-
-\code{print.rmedsem()} handles all backends that provide the elements described
-in section 'Adding a backend' of \code{\link[=rmedsem]{rmedsem()}}. Backends that need a
-different output provide a method for their subclass, either replacing
-the default output (\code{print.rmedsem_blavaan()}) or extending it with
-\code{\link[=NextMethod]{NextMethod()}} (\code{print.rmedsem_modsem()}).
+approach (\code{object$zlc.method}): by default \code{"montc"} (Monte-Carlo) for
+\code{lavaan} and \code{modsem}, \code{"boot"} (bootstrap) for \code{cSEM}, \code{plssem} and
+\code{lavaan} models fitted with bootstrap, and \code{"bayes"} for \code{blavaan}.
 }
 
 \examples{

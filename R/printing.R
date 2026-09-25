@@ -324,9 +324,9 @@ print_moderation <- function(res, ci_moderation=FALSE){
     out <- sprintf("   %s | %s: B = %5.3f, se = %5.3f, p = %5.3f\n",
                    label, moderator, e$coef, e$se, e$pval)
     if (ci_moderation)
-      out <- paste0(out, sprintf("   %s   %s CI = [%5.3f, %5.3f]\n",
+      out <- paste0(out, sprintf("   %s   %s %s = [%5.3f, %5.3f]\n",
                                  strrep(" ", nchar(label)), format_percent(ci.level),
-                                 e$lower, e$upper))
+                                 ci_type(res), e$lower, e$upper))
     out
   }
 

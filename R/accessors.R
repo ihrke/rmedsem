@@ -133,9 +133,9 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' `print()` gives a detailed, step-by-step description of the results: a
 #' table of the tests of the indirect effect (one column per estimation
 #' method), the steps and conclusions of the Baron and Kenny and/or Zhao,
-#' Lynch & Chen approaches, and the effect sizes. For `blavaan` models, the
-#' table reports posterior summaries instead; for moderated mediation with
-#' `modsem`, the moderation effects are printed in addition.
+#' Lynch & Chen approaches, and the effect sizes. For posterior summaries
+#' (`blavaan`), the table reports posterior summaries instead; for moderated
+#' mediation, the moderation effects are printed in addition.
 #'
 #' `summary()` collects the same results in compact form: a table of the
 #' indirect (for each estimation method), direct and total effects, the type
@@ -151,15 +151,9 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' `object$est.methods`), which all give the same point estimate but
 #' different standard errors and intervals. By default, `coef()` and
 #' `confint()` use the method that also underlies the Zhao, Lynch & Chen
-#' approach: `"montc"` (Monte-Carlo) for `lavaan` and `modsem`, `"boot"`
-#' (bootstrap) for `cSEM` and `plssem`, and `"bayes"` for `blavaan`.
-#'
-#' @section Extending the printed output:
-#' `print.rmedsem()` handles all backends that provide the elements described
-#' in section 'Adding a backend' of [rmedsem()]. Backends that need a
-#' different output provide a method for their subclass, either replacing
-#' the default output (`print.rmedsem_blavaan()`) or extending it with
-#' [NextMethod()] (`print.rmedsem_modsem()`).
+#' approach (`object$zlc.method`): by default `"montc"` (Monte-Carlo) for
+#' `lavaan` and `modsem`, `"boot"` (bootstrap) for `cSEM`, `plssem` and
+#' `lavaan` models fitted with bootstrap, and `"bayes"` for `blavaan`.
 #'
 #' @param x an `rmedsem` object; for `print.summary.rmedsem()` a
 #'   `summary.rmedsem` object
@@ -167,7 +161,7 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' @param digits an integer, the number of decimal places to print
 #' @param indent an integer, the number of spaces to indent
 #' @param ci_moderation a logical, whether to print confidence intervals for
-#'   the moderation effects (moderated mediation with `modsem` only)
+#'   the moderation effects (moderated mediation only)
 #' @param method estimation method for the indirect effect, one of
 #'   `object$est.methods` (e.g., `"sobel"`, `"delta"`, `"montc"`, `"boot"` or
 #'   `"bayes"`); see section 'Extracting results' for the default
@@ -187,7 +181,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #'     from `object`.}
 #'   \item{`ci.type`}{type of the intervals: `"CI"` or, for `blavaan` models
 #'     fitted with `hdi = TRUE`, `"HDI"`.}
-#'   \item{`p.threshold`}{the p-value threshold (`NULL` for `blavaan` models).}
+#'   \item{`p.threshold`}{the p-value threshold (`NULL` if the type of
+#'     mediation was not classified, e.g. for `blavaan` models).}
 #'   \item{`effects`}{a data frame with columns `effect`, `method`,
 #'     `estimate`, `se`, `zval`, `pval`, `lower` and `upper`; `NA` where a
 #'     quantity is not available. For `blavaan` models, `pval` is the

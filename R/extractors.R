@@ -52,7 +52,7 @@
 #'     `cSEMResults`, which uses the arguments `nbootstrap` and `seed`). The
 #'     default returns `mod` unchanged.}
 #'   \item{`med_nobs(mod)`}{The number of observations. The default calls
-#'     [stats::nobs()].}
+#'     [stats::nobs()] and returns `NULL` if that fails.}
 #' }
 #' [rmedsem()] calls `med_check()`, `med_structure()`, `med_prepare()`,
 #' `med_estimates()` and `med_draws()` in this order. Arguments in `...` of
@@ -140,7 +140,7 @@ med_nobs <- function(mod)
 #' @rdname rmedsem-backends
 #' @export
 med_nobs.default <- function(mod)
-  stats::nobs(mod)
+  tryCatch(stats::nobs(mod), error=function(e) NULL)
 
 
 #' Estimates table with standard column names

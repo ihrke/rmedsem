@@ -17,6 +17,10 @@ These types of effects are often referred to as moderated mediation or mediated
 moderation effects (Preacher et al., 2007). 
 
 Currently, `rmedsem` implements moderated mediation and mediated moderation.
+Both work with every backend whose models contain interaction terms, e.g.
+`modsem` and `plssem` models with latent interactions, or `lavaan` models with
+a product-indicator latent variable named after the two interacting variables
+(e.g. `OwnLookOwnPers`). The examples below use `modsem`.
 Mediated moderation is available for cases
 corresponding to "Model 2" from Preacher et al., 2007 shown in the following graph:
 

@@ -24,6 +24,12 @@ reference:
   - rmedsem-methods
   - effect-sizes
   - plot.rmedsem
+- title: Extending rmedsem
+  desc: Backends for further estimation packages and further tests of the effects
+  contents:
+  - rmedsem-backends
+  - rmedsem-inference
+  - med_effect
 - title: Datasets
   contents:
   - hsbdemo
