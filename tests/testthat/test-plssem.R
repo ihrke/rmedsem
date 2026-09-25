@@ -216,3 +216,39 @@ test_that("plssem: ordinal indicators without interaction use the bootstrap", {
   out <- rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
   expect_equal(out$zlc.method, "boot")
 })
+
+test_that("plssem: moderated mediation is tested with the bootstrap samples", {
+  skip_on_cran()
+  skip_if_not_installed("plssem")
+
+  fit <- fit_pls("interaction", "
+    OwnPers =~ smv_kind + smv_caring + smv_understanding +
+      smv_make_laughh + smv_funny + smv_sociable
+    SelfEst ~ OwnLook + OwnPers + OwnPers:OwnLook
+    MentWell ~ OwnLook + SelfEst + OwnPers + OwnPers:OwnLook
+  ", bootstrap = TRUE, boot.R = 50, boot.iseed = 1)
+  out <- rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
+                 moderator = "OwnPers")
+  m <- out$moderation
+  expect_true(m$has.moderator)
+  expect_equal(out$zlc.method, "boot")
+
+  pt <- as.data.frame(plssem::parameter_estimates(fit))
+  est <- function(l, r) pt$est[pt$lhs == l & pt$op == "~" & pt$rhs == r]
+  a3 <- est("SelfEst", "OwnPers:OwnLook")
+  b <- est("MentWell", "SelfEst")
+  c3 <- est("MentWell", "OwnPers:OwnLook")
+  # no SelfEst:OwnPers term, so b3 = 0 and the index is a3 * b
+  expect_equal(m$coefs$moi$coef, a3)
+  expect_equal(m$coefs$dom$coef, 0)
+  expect_equal(m$indirect.effect$coef, a3 * b)
+  expect_equal(m$total.effect$coef, a3 * b + c3)
+
+  B <- unclass(plssem::boot(fit))
+  B <- B[complete.cases(B), ]
+  index <- B[, "SelfEst~OwnPers:OwnLook"] * B[, "MentWell~SelfEst"]
+  expect_equal(m$indirect.effect$se, sd(index))
+  expect_equal(c(m$indirect.effect$lower, m$indirect.effect$upper),
+               unname(quantile(index, c(0.025, 0.975))))
+  expect_output(print(out), "OwnLook -> SelfEst -> MentWell \\| OwnPers")
+})

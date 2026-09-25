@@ -18,7 +18,7 @@ setup_blavaan <- function() {
     blav_mod <<- blavaan::bsem(mod.txt, data = lavaan::PoliticalDemocracy,
                                std.lv = TRUE, meanstructure = TRUE,
                                n.chains = 1, save.lvs = TRUE,
-                               burnin = 250, sample = 250)
+                               burnin = 250, sample = 250, seed = 1)
   })
   blav_mod
 }

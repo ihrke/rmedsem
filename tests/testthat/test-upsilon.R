@@ -250,7 +250,7 @@ test_that("Upsilon works with blavaan and has posterior samples", {
     mod <- blavaan::bsem(mod.txt, data = lavaan::PoliticalDemocracy,
                          std.lv = TRUE, meanstructure = TRUE,
                          n.chains = 1, save.lvs = TRUE,
-                         burnin = 250, sample = 250)
+                         burnin = 250, sample = 250, seed = 1)
   })
   out <- rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65",
                  effect.size = c("upsilon"))

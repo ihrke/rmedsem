@@ -223,24 +223,26 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
     stop("'inference' must be NULL, a character vector or a list.", call.=FALSE)
 
   nms <- if (is.null(names(inference))) rep("", length(inference)) else names(inference)
-  methods <- list()
+  methods <- vector("list", length(inference))
   for (i in seq_along(inference)) {
     m <- inference[[i]]
     if (is.character(m) && length(m) == 1 && m %in% names(builtin_methods)) {
       # built-in methods keep their names
-      methods[[builtin_methods[[m]]]] <- builtin_test(builtin_methods[[m]], mcreps, hdi)
+      nms[i] <- builtin_methods[[m]]
+      methods[[i]] <- builtin_test(nms[i], mcreps, hdi)
     } else if (is.function(m)) {
       if (!nzchar(nms[i]))
         stop("User-defined test functions in 'inference' must be named, ",
              "e.g. inference = list('sobel', qb = my_test).", call.=FALSE)
-      methods[[nms[i]]] <- m
+      methods[[i]] <- m
     } else {
       stop(sprintf("'inference' must contain names of built-in methods (%s) or functions.",
                    paste(sprintf("'%s'", names(builtin_methods)), collapse=", ")),
            call.=FALSE)
     }
   }
-  if (anyDuplicated(names(methods)))
+  names(methods) <- nms
+  if (anyDuplicated(nms))
     stop("The methods in 'inference' must have different names.", call.=FALSE)
   reserved <- c("package", "standardized", "nobs", "vars", "direct.effect",
                 "total.effect", "effect.size", "moderation", "classification")

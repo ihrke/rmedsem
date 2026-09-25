@@ -184,3 +184,51 @@ test_that("lavaan: invalid inputs produce errors", {
   expect_error(rmedsem(mod, indep = "math", med = "read", dep = "science",
                        p.threshold = 2))
 })
+
+
+# --- Moderated mediation with a product-indicator model ---
+
+test_that("lavaan: moderated mediation with a product-indicator latent variable", {
+  d <- rmedsem::mchoice
+  look <- c("smv_attr_face", "smv_attr_body", "smv_sexy")
+  pers <- c("smv_kind", "smv_caring", "smv_understanding")
+  # matched pairs of mean-centered indicators
+  for (i in 1:3)
+    d[[paste0("lp", i)]] <- c(scale(d[[look[i]]], scale = FALSE) *
+                                scale(d[[pers[i]]], scale = FALSE))
+  model <- "
+    OwnLook  =~ smv_attr_face + smv_attr_body + smv_sexy
+    OwnPers  =~ smv_kind + smv_caring + smv_understanding
+    OwnLookOwnPers =~ lp1 + lp2 + lp3
+    SelfEst  =~ ses_satis + ses_qualities + ses_able_todo
+    MentWell =~ mwb_optimistic + mwb_useful + mwb_energy
+    SelfEst  ~ OwnLook + OwnPers + OwnLookOwnPers
+    MentWell ~ OwnLook + SelfEst + OwnPers + OwnLookOwnPers
+  "
+  mod <- lavaan::sem(model, data = d)
+  set.seed(1)
+  out <- rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
+                 moderator = "OwnPers")
+  m <- out$moderation
+
+  std <- lavaan::standardizedsolution(mod)
+  est <- function(l, r) std$est.std[std$lhs == l & std$op == "~" & std$rhs == r]
+  a3 <- est("SelfEst", "OwnLookOwnPers")
+  b <- est("MentWell", "SelfEst")
+  expect_equal(m$coefs$moi$coef, a3)
+  expect_equal(m$coefs$doi$coef, est("MentWell", "OwnLookOwnPers"))
+  expect_equal(m$indirect.effect$coef, a3 * b)
+  # Monte-Carlo SE close to the delta-method SE of a3 * b
+  V <- lavaan::lavInspect(mod, "vcov.std.all")
+  g <- c(b, a3)
+  nm <- c("SelfEst~OwnLookOwnPers", "MentWell~SelfEst")
+  se_a3 <- std$se[std$lhs == "SelfEst" & std$rhs == "OwnLookOwnPers"]
+  se_b <- std$se[std$lhs == "MentWell" & std$rhs == "SelfEst"]
+  S <- V[nm, nm]
+  diag(S) <- c(se_a3, se_b)^2
+  expect_equal(m$indirect.effect$se, sqrt(drop(g %*% S %*% g)), tolerance = 0.1)
+
+  # unknown moderators are reported
+  expect_error(rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
+                       moderator = "foo"), "Moderator 'foo' not found")
+})

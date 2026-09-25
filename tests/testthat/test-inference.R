@@ -1,0 +1,198 @@
+# --- Helpers ---
+toy_est <- function() {
+  V <- matrix(c(0.0025, 0.0005, 0,
+                0.0005, 0.0036, -0.001,
+                0,      -0.001, 0.0049), 3, 3,
+              dimnames = list(c("a", "b", "c"), c("a", "b", "c")))
+  list(coef = c(a = 0.5, b = 0.4, c = 0.2), se = sqrt(diag(V)),
+       pvalue = c(a = 0.001, b = 0.001, c = 0.01), vcov = V, standardized = TRUE)
+}
+
+hsb_fit <- function(...)
+  lavaan::sem("read ~ math\nscience ~ read + math", data = rmedsem::hsbdemo, ...)
+
+
+# --- Effects ---
+
+test_that("built-in effects and their gradients", {
+  eff <- med_effects()
+  theta <- c(a = 0.5, b = 0.4, c = 0.2, a3 = 0.1, b3 = -0.2, c3 = 0.05)
+  expect_equal(eff$indirect$fun(theta), 0.2)
+  expect_equal(eff$total$fun(theta), 0.4)
+  expect_equal(eff$index$fun(theta), 0.5 * -0.2 + 0.1 * 0.4 + 0.1 * -0.2)
+  expect_equal(eff$total.moderation$fun(theta), eff$index$fun(theta) + 0.05)
+  # analytic gradients agree with numerical ones
+  for (e in eff) {
+    numeric <- med_effect(e$name, function(p) e$fun(unlist(p)))
+    expect_equal(effect_gradient(e, theta), effect_gradient(numeric, theta),
+                 tolerance = 1e-6, label = e$name)
+  }
+  # effects are vectorized over draws
+  draws <- rbind(theta, theta * 2)
+  expect_equal(eff$indirect$fun(draws), c(0.2, 0.8))
+})
+
+test_that("med_effect() checks its arguments", {
+  expect_error(med_effect(1, identity), "'name'")
+  expect_error(med_effect("x", 1), "'fun'")
+  expect_error(med_effect("x", identity, gradient = 1), "'gradient'")
+  expect_output(print(med_effects()$indirect), "Effect 'indirect'")
+})
+
+
+# --- Test functions ---
+
+test_that("Sobel and delta tests follow their formulas", {
+  est <- toy_est()
+  ind <- med_effects()$indirect
+  sobel <- med_test_sobel(ind, est)
+  delta <- med_test_delta(ind, est)
+  expect_named(sobel, c("coef", "se", "zval", "pval", "lower", "upper"))
+  expect_equal(sobel[["coef"]], 0.2)
+  expect_equal(sobel[["se"]], sqrt(0.4^2 * 0.0025 + 0.5^2 * 0.0036))
+  expect_equal(delta[["se"]], sqrt(0.4^2 * 0.0025 + 0.5^2 * 0.0036 + 2 * 0.4 * 0.5 * 0.0005))
+  expect_equal(delta[["pval"]], 2 * pnorm(-0.2 / delta[["se"]]))
+  expect_equal(delta[["upper"]] - delta[["coef"]], qnorm(0.975) * delta[["se"]])
+  expect_equal(unname(med_test_delta(ind, est, level = 0.9)[c("lower", "upper")]),
+               0.2 + c(-1, 1) * qnorm(0.95) * delta[["se"]])
+})
+
+test_that("Monte-Carlo test is reproducible and close to the delta method", {
+  est <- toy_est()
+  ind <- med_effects()$indirect
+  set.seed(1)
+  mc1 <- med_test_montecarlo(ind, est, R = 20000)
+  set.seed(1)
+  mc2 <- med_test_montecarlo(ind, est, R = 20000)
+  expect_identical(mc1, mc2)
+  expect_equal(mc1[["coef"]], 0.2)
+  expect_equal(mc1[["se"]], med_test_delta(ind, est)[["se"]], tolerance = 0.03)
+  expect_error(med_test_montecarlo(ind, est, R = 0), "'R'")
+})
+
+test_that("bootstrap and posterior tests use the draws", {
+  est <- toy_est()
+  ind <- med_effects()$indirect
+  set.seed(1)
+  draws <- mvtnorm::rmvnorm(500, est$coef, est$vcov)
+  colnames(draws) <- names(est$coef)
+  expect_error(med_test_bootstrap(ind, est, NULL), "requires bootstrap draws")
+  expect_error(med_test_bootstrap(ind, est, draws), "requires bootstrap draws")
+
+  attr(draws, "type") <- "bootstrap"
+  boot <- med_test_bootstrap(ind, est, draws)
+  samples <- draws[, "a"] * draws[, "b"]
+  expect_equal(boot[["coef"]], 0.2)
+  expect_equal(boot[["se"]], sd(samples))
+  expect_equal(unname(boot[c("lower", "upper")]), unname(quantile(samples, c(0.025, 0.975))))
+  expect_error(med_test_posterior(ind, est, draws), "requires posterior draws")
+
+  attr(draws, "type") <- "posterior"
+  post <- med_test_posterior(ind, est, draws)
+  expect_named(post, c("coef", "se", "zval", "pval", "pvpos", "pvneg", "ERpos", "ERneg",
+                       "lower", "upper"))
+  expect_equal(post[["coef"]], mean(samples))
+  expect_equal(post[["pvpos"]], mean(samples > 0))
+  expect_equal(post[["pval"]], min(mean(samples > 0), mean(samples < 0)))
+  skip_if_not_installed("HDInterval")
+  hdi <- med_test_posterior(ind, est, draws, hdi = TRUE)
+  expect_equal(unname(hdi[c("lower", "upper")]),
+               unname(HDInterval::hdi(samples, credMass = 0.95)[c("lower", "upper")]))
+})
+
+
+# --- Method selection in rmedsem() ---
+
+test_that("inference selects the methods for the indirect effect", {
+  mod <- hsb_fit()
+  out <- rmedsem(mod, indep = "math", med = "read", dep = "science",
+                 inference = c("delta", "montecarlo"), approach = "zlc")
+  expect_equal(out$est.methods, c("delta", "montc"))
+  expect_equal(out$zlc.method, "montc")
+  expect_null(out$sobel)
+
+  out <- rmedsem(mod, indep = "math", med = "read", dep = "science",
+                 inference = c("sobel", "delta"))
+  expect_equal(out$zlc.method, "delta")
+  expect_null(out$mcreps)
+  expect_output(print(out), "Based on p-value estimated using Delta")
+})
+
+test_that("invalid inference arguments give informative errors", {
+  mod <- hsb_fit()
+  run <- function(...) rmedsem(mod, indep = "math", med = "read", dep = "science", ...)
+  expect_error(run(inference = "foo"), "built-in methods")
+  expect_error(run(inference = list(function(...) 1)), "must be named")
+  expect_error(run(inference = c("delta", "montc")), "requires the Sobel test")
+  expect_error(run(inference = "boot", approach = "zlc"), "requires bootstrap draws")
+  expect_error(run(inference = "bayes", approach = "zlc"), "requires posterior draws")
+  expect_error(run(inference = list("sobel", sobel = med_test_delta)), "different names")
+  expect_error(run(inference = list("sobel", vars = med_test_delta)), "reserved")
+  expect_error(run(inference = list("sobel", bad = function(...) c(coef = 1))),
+               "must return a named numeric vector")
+})
+
+test_that("a user-defined test function can be used", {
+  # quasi-Bayesian test: Monte-Carlo samples summarized like a posterior
+  med_test_qb <- function(effect, est, draws, level, R = 2000, ...) {
+    theta <- mvtnorm::rmvnorm(R, est$coef, est$vcov)
+    colnames(theta) <- names(est$coef)
+    samples <- effect$fun(theta)
+    ci <- quantile(samples, c((1 - level) / 2, 1 - (1 - level) / 2))
+    c(coef = mean(samples), se = sd(samples),
+      pval = min(1, 2 * min(mean(samples > 0), mean(samples < 0))),
+      lower = ci[[1]], upper = ci[[2]])
+  }
+  mod <- hsb_fit()
+  set.seed(1)
+  out <- rmedsem(mod, indep = "math", med = "read", dep = "science",
+                 inference = list("sobel", "delta", qb = med_test_qb))
+  expect_equal(out$est.methods, c("sobel", "delta", "qb"))
+  expect_equal(out$zlc.method, "qb")
+  expect_named(out$qb, c("coef", "se", "zval", "pval", "lower", "upper"))
+  expect_true(is.na(out$qb[["zval"]]))
+  expect_equal(out$qb[["se"]], out$delta[["se"]], tolerance = 0.05)
+  # the total effect is tested with the same method
+  expect_equal(out$total.effect[["coef"]], sum(coef(out)[c("indirect", "direct")]),
+               tolerance = 0.01)
+
+  output <- capture.output(print(out))
+  expect_true(any(grepl("Based on p-value estimated using qb", output)))
+  expect_equal(coef(out)[["indirect"]], out$qb[["coef"]])
+  expect_equal(summary(out)$effects$method[1:3], c("sobel", "delta", "qb"))
+  expect_s3_class(plot(out), "ggplot")
+})
+
+
+# --- lavaan with bootstrap ---
+
+test_that("lavaan: bootstrap fits use the bootstrap test", {
+  mod <- suppressWarnings(hsb_fit(se = "bootstrap", bootstrap = 100, iseed = 1))
+  out <- rmedsem(mod, indep = "math", med = "read", dep = "science")
+  expect_equal(out$est.methods, c("sobel", "delta", "boot"))
+  expect_equal(out$zlc.method, "boot")
+  expect_equal(out$nboot, 100)
+
+  # standardized bootstrap samples of lavaan
+  std <- suppressWarnings(lavaan::standardizedsolution(mod))
+  B <- attr(std, "boot_std")
+  row <- function(l, r) which(std$lhs == l & std$op == "~" & std$rhs == r)
+  ind <- B[, row("read", "math")] * B[, row("science", "read")]
+  expect_equal(out$boot[["se"]], sd(ind))
+  expect_equal(unname(out$boot[c("lower", "upper")]), unname(quantile(ind, c(0.025, 0.975))))
+  expect_equal(out$sobel[["coef"]], std$est.std[row("read", "math")] *
+                 std$est.std[row("science", "read")])
+
+  # unstandardized bootstrap samples
+  outu <- rmedsem(mod, indep = "math", med = "read", dep = "science", standardized = FALSE)
+  Bu <- lavaan::lavInspect(mod, "boot")
+  pt <- lavaan::parTable(mod)
+  free <- function(l, r) pt$free[pt$lhs == l & pt$op == "~" & pt$rhs == r]
+  indu <- Bu[, free("read", "math")] * Bu[, free("science", "read")]
+  expect_equal(outu$boot[["se"]], sd(indu))
+
+  # Monte-Carlo can still be requested
+  outmc <- rmedsem(mod, indep = "math", med = "read", dep = "science",
+                   inference = c("sobel", "delta", "montc"))
+  expect_equal(outmc$zlc.method, "montc")
+})
