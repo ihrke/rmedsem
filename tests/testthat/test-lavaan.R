@@ -26,7 +26,7 @@ test_that("lavaan: basic mediation returns correct structure", {
   out <- rmedsem(mod, indep = "math", med = "read", dep = "science")
 
   expect_s3_class(out, "rmedsem")
-  expect_s3_class(out, "rmedsem_lavaan")
+  expect_identical(class(out), "rmedsem")
   expect_equal(out$package, "lavaan")
   expect_equal(out$vars, list(med = "read", indep = "math", dep = "science"))
   expect_true(out$standardized)

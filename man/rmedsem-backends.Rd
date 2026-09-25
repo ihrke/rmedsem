@@ -40,7 +40,7 @@
 \alias{med_nobs.default}
 \title{Backends: Extractor Functions for Fitted Models}
 \usage{
-\method{med_check}{cSEMResults}(mod, ...)
+\method{med_check}{cSEMResults}(mod, nbootstrap = 1000, seed = NULL, ...)
 
 \method{med_structure}{cSEMResults}(mod, ...)
 
@@ -113,14 +113,14 @@ med_nobs(mod)
 \arguments{
 \item{mod}{a fitted model}
 
-\item{...}{further arguments passed from \code{\link[=rmedsem]{rmedsem()}}}
-
 \item{nbootstrap}{(\code{cSEMResults}) the number of bootstrap samples
 (default 1000)}
 
 \item{seed}{(\code{cSEMResults}) \code{NULL} (default) or a non-negative integer,
 the seed for the bootstrap. If \code{NULL}, the seed is drawn from R's random
 number generator, so that results can be reproduced with \code{\link[=set.seed]{set.seed()}}.}
+
+\item{...}{further arguments passed from \code{\link[=rmedsem]{rmedsem()}}}
 
 \item{paths}{a data frame with columns \code{lhs} and \code{rhs}, the regression
 paths (\code{lhs ~ rhs}) for which estimates or draws are requested}

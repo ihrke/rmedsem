@@ -14,7 +14,7 @@ test_that("modsem: basic mediation works", {
   out <- rmedsem(est, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 
   expect_s3_class(out, "rmedsem")
-  expect_s3_class(out, "rmedsem_modsem")
+  expect_identical(class(out), "rmedsem")
   expect_equal(out$package, "modsem")
 })
 

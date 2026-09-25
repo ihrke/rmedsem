@@ -62,7 +62,12 @@ for (name in names(regression_cases)) {
 
     if (isTRUE(ref$moderation$has.moderator)) {
       expect_identical(new$moderation$moderator, ref$moderation$moderator)
-      expect_equal(new$moderation$coefs, ref$moderation$coefs, tolerance = 1e-10)
+      # paths not in the model had p-value 0 in 1.1.1, now NA
+      ref_coefs <- lapply(ref$moderation$coefs, \(e) {
+        if (e$coef == 0 && e$se == 0) e$pval <- NA_real_
+        e
+      })
+      expect_equal(new$moderation$coefs, ref_coefs, tolerance = 1e-10)
       for (el in c("indirect.effect", "total.effect")) {
         expect_equal(new$moderation[[el]]$coef, ref$moderation[[el]]$coef,
                      tolerance = 1e-10)

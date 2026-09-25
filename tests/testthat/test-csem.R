@@ -14,7 +14,7 @@ test_that("cSEM: basic mediation works", {
   out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle")
 
   expect_s3_class(out, "rmedsem")
-  expect_s3_class(out, "rmedsem_cSEM")
+  expect_identical(class(out), "rmedsem")
   expect_equal(out$package, "cSEM")
   expect_true(out$standardized)
 })

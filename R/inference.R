@@ -227,8 +227,8 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
   for (i in seq_along(inference)) {
     m <- inference[[i]]
     if (is.character(m) && length(m) == 1 && m %in% names(builtin_methods)) {
-      name <- if (nzchar(nms[i])) nms[i] else builtin_methods[[m]]
-      methods[[name]] <- builtin_test(builtin_methods[[m]], mcreps, hdi)
+      # built-in methods keep their names
+      methods[[builtin_methods[[m]]]] <- builtin_test(builtin_methods[[m]], mcreps, hdi)
     } else if (is.function(m)) {
       if (!nzchar(nms[i]))
         stop("User-defined test functions in 'inference' must be named, ",

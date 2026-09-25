@@ -9,8 +9,6 @@
 \alias{nobs.rmedsem}
 \alias{as.data.frame.rmedsem}
 \alias{print.rmedsem}
-\alias{print.rmedsem_blavaan}
-\alias{print.rmedsem_modsem}
 \title{Methods for rmedsem Objects}
 \usage{
 \method{summary}{rmedsem}(object, ...)
@@ -25,11 +23,7 @@
 
 \method{as.data.frame}{rmedsem}(x, ...)
 
-\method{print}{rmedsem}(x, digits = 3, indent = 3, ...)
-
-\method{print}{rmedsem_blavaan}(x, digits = 3, indent = 3, ...)
-
-\method{print}{rmedsem_modsem}(x, digits = 3, indent = 3, ci_moderation = FALSE, ...)
+\method{print}{rmedsem}(x, digits = 3, indent = 3, ci_moderation = FALSE, ...)
 }
 \arguments{
 \item{object}{an \code{rmedsem} object}

@@ -4,7 +4,7 @@ fit_hsbdemo_out <- function(...) {
   rmedsem(mod, indep = "math", med = "read", dep = "science", ...)
 }
 
-# minimal object as a third-party backend would return it
+# minimal result object, e.g. modified by the user
 fake_rmedsem <- function(p_moi = 0.01, p_dom = 0.01, p_doi = 0.01,
                          p_ind = 0.01, approach = c("bk", "zlc")) {
   est <- function(p) c(coef = 0.3, se = 0.1, zval = 3, pval = p, lower = 0.1, upper = 0.5)
@@ -20,19 +20,23 @@ fake_rmedsem <- function(p_moi = 0.01, p_dom = 0.01, p_doi = 0.01,
     med.data = list(sig_thresh = 0.05,
                     coefs = list(moi = 0.5, dom = 0.6, doi = 0.2),
                     pvals = list(moi = p_moi, dom = p_dom, doi = p_doi))
-  ), class = c("rmedsem_fakepkg", "rmedsem"))
+  ), class = "rmedsem")
 }
 
 
 # --- S3 dispatch ---
 
-test_that("print methods are registered S3 methods", {
+test_that("rmedsem has a single result class with registered methods", {
   expect_false(is.null(getS3method("print", "rmedsem", optional = TRUE)))
-  expect_false(is.null(getS3method("print", "rmedsem_blavaan", optional = TRUE)))
-  expect_false(is.null(getS3method("print", "rmedsem_modsem", optional = TRUE)))
+  expect_null(getS3method("print", "rmedsem_blavaan", optional = TRUE))
+  expect_null(getS3method("print", "rmedsem_modsem", optional = TRUE))
+  methods <- as.character(utils::methods(class = "rmedsem"))
+  expect_true(all(c("print.rmedsem", "summary.rmedsem", "coef.rmedsem",
+                    "confint.rmedsem", "nobs.rmedsem", "plot.rmedsem",
+                    "as.data.frame.rmedsem") %in% methods))
 })
 
-test_that("print works for a third-party backend without code changes", {
+test_that("print works for results with unknown methods", {
   out <- fake_rmedsem()
   output <- capture.output(print(out))
   expect_true(any(grepl("Model estimated with package 'fakepkg'", output)))

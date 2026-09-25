@@ -43,12 +43,15 @@ regression_fit <- function(name) {
         ordered = names(rmedsem::mchoice), bootstrap = TRUE, boot.R = 20,
         boot.iseed = 1)),
       blavaan = {
+        # bsem() evaluates a call to blavaan() in the calling frame, which
+        # must see the attached package
         suppressMessages(require(blavaan, quietly = TRUE))
-        suppressWarnings(blavaan::bsem(poldem_model, data = lavaan::PoliticalDemocracy,
-                                       std.lv = TRUE, meanstructure = TRUE,
-                                       n.chains = 1, save.lvs = TRUE, burnin = 250,
-                                       sample = 250, seed = 1,
-                                       bcontrol = list(refresh = 0)))
+        env <- list2env(list(model = poldem_model), parent = globalenv())
+        suppressWarnings(eval(quote(
+          blavaan::bsem(model, data = lavaan::PoliticalDemocracy, std.lv = TRUE,
+                        meanstructure = TRUE, n.chains = 1, save.lvs = TRUE,
+                        burnin = 250, sample = 250, seed = 1,
+                        bcontrol = list(refresh = 0))), env))
       },
       modsem_simple = modsem::modsem(mchoice_simple, data = rmedsem::mchoice,
                                      method = "lms"),

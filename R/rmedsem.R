@@ -1,8 +1,7 @@
-# Suppress R CMD check NOTEs for NSE variables used in dplyr/ggplot2/with()
+# Suppress R CMD check NOTEs for NSE variables used in ggplot2
 utils::globalVariables(c(
   "package", "method", "effect", "ypos", "coef", "lower", "upper",
-  "eff", "value", "est", "lhs", "rhs", "std.error", "p.value",
-  "est.std", "se", "pvalue"
+  "eff", "value"
 ))
 
 #' Mediation Analysis for Structural Equation Models
@@ -13,21 +12,37 @@ utils::globalVariables(c(
 #' (1986) and/or Zhao, Lynch & Chen (2010) approaches. Models estimated with
 #' \pkg{lavaan} (covariance-based SEM), \pkg{cSEM} and \pkg{plssem}
 #' (PLS-SEM), \pkg{blavaan} (Bayesian SEM) and \pkg{modsem} (models with
-#' latent interactions) are supported. The model must contain the regression
-#' paths X -> M, M -> Y and X -> Y.
+#' latent interactions) are supported; further packages can be added (see
+#' [rmedsem-backends]). The model must contain the regression paths X -> M,
+#' M -> Y and X -> Y.
+#'
+#' `rmedsem()` runs the same steps for all models:
+#' 1. The model is checked and the paths X -> M (a), M -> Y (b) and X -> Y
+#'    (c) and, for moderated mediation, their interactions with the
+#'    moderator are looked up ([med_check()], [med_structure()]).
+#' 1. The estimates of the paths, their variance-covariance matrix and, if
+#'    available, their bootstrap or posterior draws are extracted
+#'    ([med_estimates()], [med_draws()]).
+#' 1. The indirect effect a * b is tested with each method in `inference`
+#'    (see [rmedsem-inference]). The total effect a * b + c and the
+#'    moderation effects are tested with the method used for the Zhao,
+#'    Lynch & Chen approach (`zlc.method`, see section 'Value').
+#' 1. The type of mediation is classified and the effect sizes are
+#'    computed.
 #'
 #' @param mod a fitted SEM: an object of class `lavaan`, `cSEMResults`,
-#'   `blavaan`, `modsem` or `PlsModel` (\pkg{plssem}). `blavaan` models
-#'   containing latent variables must be fitted with `save.lvs = TRUE`;
-#'   `PlsModel` objects must be fitted with `bootstrap = TRUE`.
-#' @param indep a string, the name of the independent variable (X). For
-#'   `modsem` and `PlsModel` models, this can be an interaction term such as
-#'   `"W:X"`.
+#'   `blavaan`, `modsem` or `PlsModel` (\pkg{plssem}), or of another class
+#'   with methods for the extractor functions (see [rmedsem-backends]).
+#'   `blavaan` models containing latent variables must be fitted with
+#'   `save.lvs = TRUE`; `PlsModel` objects must be fitted with
+#'   `bootstrap = TRUE`.
+#' @param indep a string, the name of the independent variable (X). This
+#'   can be an interaction term such as `"W:X"` (mediated moderation).
 #' @param med a string, the name of the mediator (M)
 #' @param dep a string, the name of the dependent variable (Y)
 #' @param approach approach(es) to determine the type of mediation: `"bk"`
 #'   (Baron and Kenny), `"zlc"` (Zhao, Lynch & Chen), or both (default).
-#'   Ignored for `blavaan` models.
+#'   Ignored for posterior summaries (`blavaan`).
 #' @param p.threshold a number between 0 and 1, the p-value threshold for
 #'   significance (default 0.05). A p-value equal to the threshold counts as
 #'   not significant.
@@ -35,109 +50,106 @@ utils::globalVariables(c(
 #'   or more of `"RIT"` (ratio of indirect to total effect), `"RID"` (ratio
 #'   of indirect to direct effect) and `"upsilon"` (Lachowicz et al., 2018);
 #'   see [effect-sizes].
-#' @param standardized (`lavaan`, `modsem`) a logical, whether to use
-#'   standardized coefficients (default `TRUE`). `cSEM` and `blavaan` results
-#'   are always standardized.
-#' @param mcreps (`lavaan`, `modsem`, `PlsModel`) the number of Monte-Carlo
-#'   samples, a positive integer (default 5000). For `PlsModel` objects, only
-#'   used for MC-PLS models with delta-method standard errors (see section
-#'   'Backends').
+#' @param standardized a logical, whether to use standardized coefficients
+#'   (default `TRUE`). `cSEM`, `plssem` and `blavaan` results are always
+#'   standardized.
+#' @param mcreps the number of Monte-Carlo samples, a positive integer
+#'   (default 5000)
 #' @param ci.two.tailed a number between 0 and 1, the level of all confidence
-#'   (or, for `blavaan`, credible) intervals (default 0.95)
-#' @param nbootstrap (`cSEM`) the number of bootstrap samples (default 1000)
-#' @param seed (`cSEM`) `NULL` (default) or a non-negative integer, the seed
-#'   for the bootstrap. If `NULL`, the seed is drawn from R's random number
-#'   generator, so that results can be reproduced with [set.seed()].
-#' @param moderator (`modsem`) `NULL` (default) or a string, the name of the
-#'   moderator W for moderated mediation. The model must contain an
-#'   interaction of the moderator with `indep` and/or `med`.
-#' @param hdi (`blavaan`) a logical. If `FALSE` (default), equal-tailed
-#'   credible intervals are computed; if `TRUE`, highest density intervals
+#'   (or, for posterior summaries, credible) intervals (default 0.95)
+#' @param moderator `NULL` (default) or a string, the name of the moderator W
+#'   for moderated mediation. The model must contain an interaction of the
+#'   moderator with `indep` (X -> M) and/or `med` (M -> Y), named `X:W`,
+#'   `W:X`, `XW` or `WX` (e.g. a product-indicator latent variable in
+#'   \pkg{lavaan}).
+#' @param inference `NULL` (default) or the methods to test the indirect
+#'   effect: a character vector of built-in methods (`"sobel"`, `"delta"`,
+#'   `"montc"`, `"boot"`, `"bayes"`; see [rmedsem-inference]) or a list of
+#'   built-in methods and named user-defined test functions, e.g.
+#'   `list("sobel", "delta", qb = my_test)`. The default is
+#'   `c("sobel", "delta", "boot")` if the model provides bootstrap draws,
+#'   `"bayes"` if it provides posterior draws, and
+#'   `c("sobel", "delta", "montc")` otherwise.
+#' @param hdi a logical. If `FALSE` (default), posterior summaries use
+#'   equal-tailed credible intervals; if `TRUE`, highest density intervals
 #'   (requires the \pkg{HDInterval} package). Applies to the indirect, direct
 #'   and total effects and to Upsilon.
-#' @param ... additional arguments passed to methods (currently unused)
+#' @param ... further arguments passed to the extractor functions, e.g.
+#'   `nbootstrap` and `seed` for `cSEMResults` (see [rmedsem-backends])
 #'
-#' @return an object of class `c("rmedsem_<pkg>", "rmedsem")`, where `<pkg>`
-#'   identifies the backend (`lavaan`, `cSEM`, `blavaan`, `modsem` or
-#'   `plssem`). See
-#'   [rmedsem-methods] for functions to print, summarize and extract results,
-#'   [effect-sizes] for effect sizes and [plot.rmedsem()] for plots. The
-#'   structure of the object is described in section 'Adding a backend'.
+#' @return An object of class `rmedsem`, a list with elements
+#' \describe{
+#'   \item{`package`}{name of the estimating package.}
+#'   \item{`standardized`}{whether the coefficients are standardized.}
+#'   \item{`nobs`}{number of observations.}
+#'   \item{`ci.level`, `ci.type`}{level and type (`"CI"` or `"HDI"`) of the
+#'     intervals.}
+#'   \item{`vars`}{list with elements `indep`, `med` and `dep`.}
+#'   \item{`est.methods`}{names of the methods used to test the indirect
+#'     effect.}
+#'   \item{one element per entry in `est.methods`}{the test of the indirect
+#'     effect: a named numeric vector with elements `coef`, `se`, `zval`,
+#'     `pval`, `lower` and `upper` (and `pvpos`, `pvneg`, `ERpos` and `ERneg`
+#'     for `"bayes"`).}
+#'   \item{`zlc.method`}{the method used for the Zhao, Lynch & Chen approach
+#'     and for the total and moderation effects: the last entry of
+#'     `est.methods` other than `"sobel"` and `"delta"`.}
+#'   \item{`direct.effect`}{named numeric vector with elements `coef`, `se`,
+#'     `pval`, `lower` and `upper`: the estimate of c with its
+#'     normal-theory interval, or its posterior summary.}
+#'   \item{`total.effect`}{named numeric vector with elements `coef`, `se`,
+#'     `lower` and `upper`.}
+#'   \item{`med.approach`}{the approaches used to classify the mediation.}
+#'   \item{`med.data`}{list with elements `sig_thresh` (the p-value
+#'     threshold), `coefs` and `pvals`; the latter two are lists with elements
+#'     `moi` (X -> M), `dom` (M -> Y) and `doi` (X -> Y).}
+#'   \item{`classification`}{list with elements `bk` and `zlc`, the type of
+#'     mediation according to each approach (`NULL` if not requested).}
+#'   \item{`effect.size`}{list with (a subset of) elements `RIT`, `RID` and
+#'     `upsilon`.}
+#'   \item{`moderation`}{(moderated mediation only) list with elements
+#'     `moderator`, `coefs` (the interaction paths), `indirect.effect` (the
+#'     index of moderated mediation) and `total.effect`; see [med_effect].}
+#'   \item{`prior`}{(Bayesian models only) the prior of the regression
+#'     coefficients.}
+#'   \item{`nboot`, `mcreps`}{number of bootstrap and Monte-Carlo samples,
+#'     if used.}
+#' }
+#' See [rmedsem-methods] for functions to print, summarize and extract
+#' results, [effect-sizes] for effect sizes and [plot.rmedsem()] for plots.
 #'
 #' @section Backends:
 #' \describe{
 #'   \item{`lavaan`}{The indirect effect is tested with the Sobel, Delta and
-#'     Monte-Carlo methods. The Zhao, Lynch & Chen approach is based on the
-#'     Monte-Carlo test.}
+#'     Monte-Carlo methods or, for models fitted with `se = "bootstrap"`,
+#'     with the Sobel, Delta and bootstrap methods, using the bootstrap
+#'     samples of \pkg{lavaan}.}
 #'   \item{`cSEMResults`}{The model is re-estimated with `nbootstrap`
-#'     bootstrap samples. The indirect effect is tested with the Sobel, Delta
-#'     and bootstrap methods, and the Zhao, Lynch & Chen approach is based on
-#'     the bootstrap test. Only single-group, first-order models are supported.}
-#'   \item{`blavaan`}{Estimates are based on the (standardized) posterior
-#'     samples. The output reports posterior means, standard deviations,
+#'     bootstrap samples (default 1000) and seed `seed`. The indirect effect
+#'     is tested with the Sobel, Delta and bootstrap methods. Only
+#'     single-group, first-order models are supported.}
+#'   \item{`blavaan`}{Estimates are based on the standardized posterior
+#'     draws. The output reports posterior means, standard deviations,
 #'     posterior probabilities of a positive and negative indirect effect,
 #'     evidence ratios and credible intervals; the Baron and Kenny and Zhao,
 #'     Lynch & Chen approaches are not applied.}
-#'   \item{`modsem`}{As for `lavaan`. In addition, moderated mediation (via
-#'     `moderator`) and mediated moderation (an interaction term as `indep`)
-#'     are supported.}
+#'   \item{`modsem`}{As for `lavaan` without bootstrap.}
 #'   \item{`PlsModel`}{Models estimated with [plssem::pls()] (PLS-SEM and
 #'     consistent PLSc-SEM, including models with interaction terms and ordinal
 #'     indicators). The model must be estimated with `bootstrap = TRUE`; the
 #'     number of bootstrap samples is set in [plssem::pls()] (`boot.R`), and
 #'     results are reproducible with its `boot.iseed` argument. The indirect
-#'     effect is tested with the Sobel, Delta and bootstrap methods, where the
-#'     bootstrap test uses the bootstrap samples of \pkg{plssem}. The Zhao, Lynch
-#'     & Chen approach is based on the bootstrap test. Mediated moderation (an
-#'     interaction term as `indep`) is supported. For MC-PLS models (e.g.,
-#'     interaction models with ordinal indicators) estimated with
+#'     effect is tested with the Sobel, Delta and bootstrap methods. For MC-PLS
+#'     models (e.g., interaction models with ordinal indicators) estimated with
 #'     delta-method standard errors (the default `mc.delta.se = TRUE` in
 #'     [plssem::pls()]), the bootstrap samples of \pkg{plssem} do not refer to
-#'     the Monte-Carlo corrected estimates; a Monte-Carlo test based on the
-#'     estimates and their variance-covariance matrix (`mcreps` samples) is
-#'     used instead of the bootstrap test, also for the Zhao, Lynch & Chen
-#'     approach. For ordinal indicators, all effects refer to the standardized
-#'     latent variables.}
+#'     the Monte-Carlo corrected estimates, and the Monte-Carlo test is used
+#'     instead of the bootstrap test. For ordinal indicators, all effects
+#'     refer to the standardized latent variables.}
 #' }
-#' Multi-group and multilevel models are not supported.
-#'
-#' @section Adding a backend:
-#' Support for further model classes is added by writing a method
-#' `rmedsem.<class>()` that returns a list of class
-#' `c("rmedsem_<pkg>", "rmedsem")`. For the default [print.rmedsem()],
-#' [plot.rmedsem()] and [as.data.frame.rmedsem()] methods to work, the list
-#' must contain the following elements:
-#' \describe{
-#'   \item{`package`}{name of the estimating package (character).}
-#'   \item{`standardized`}{whether the coefficients are standardized (logical).}
-#'   \item{`vars`}{list with elements `indep`, `med` and `dep`.}
-#'   \item{`est.methods`}{character vector naming the estimation methods for
-#'     the indirect effect, e.g. `c("sobel", "delta", "montc")`.}
-#'   \item{one element per entry in `est.methods`}{a named numeric vector with
-#'     elements `coef`, `se`, `zval`, `pval`, `lower` and `upper`. The Baron
-#'     and Kenny approach requires the element `sobel`.}
-#'   \item{`zlc.method`}{(optional) the entry of `est.methods` whose p-value
-#'     is used for the Zhao, Lynch & Chen approach; defaults to the last
-#'     entry of `est.methods`.}
-#'   \item{`direct.effect`}{named numeric vector with elements `coef`, `se`,
-#'     `pval`, `lower` and `upper`.}
-#'   \item{`total.effect`}{named numeric vector with elements `coef`, `se`,
-#'     `lower` and `upper`.}
-#'   \item{`med.approach`}{character vector, a subset of `c("bk", "zlc")`.}
-#'   \item{`med.data`}{list with elements `sig_thresh` (the p-value
-#'     threshold), `coefs` and `pvals`; the latter two are lists with elements
-#'     `moi` (X -> M), `dom` (M -> Y) and `doi` (X -> Y).}
-#'   \item{`effect.size`}{list with (a subset of) elements `RIT`, `RID` and
-#'     `upsilon`, as returned by the built-in backends.}
-#'   \item{`nobs`}{(optional) number of observations, used by [stats::nobs()].}
-#'   \item{`ci.level`}{(optional) level of the stored intervals, used by
-#'     [stats::confint()] and [summary()]; defaults to 0.95.}
-#'   \item{`ci.type`}{(optional) label of the stored intervals, `"CI"`
-#'     (default) or `"HDI"`.}
-#' }
-#' A backend whose output does not fit this scheme can provide its own
-#' `print.rmedsem_<pkg>()` method, either replacing the default output (as
-#' for `blavaan`) or extending it via [NextMethod()] (as for `modsem`).
+#' Multi-group and multilevel models are not supported. Moderated mediation
+#' (`moderator`) and mediated moderation (an interaction term as `indep`)
+#' work with all backends whose models contain interaction terms.
 #'
 #' @references
 #' Baron, R. M., & Kenny, D. A. (1986). The moderator-mediator variable
@@ -167,7 +179,16 @@ utils::globalVariables(c(
 #' rmedsem(mod, indep = "math", med = "read", dep = "science",
 #'         approach = "zlc", standardized = FALSE, mcreps = 5000)
 #'
+#' # only the delta and Monte-Carlo methods
+#' rmedsem(mod, indep = "math", med = "read", dep = "science",
+#'         approach = "zlc", inference = c("delta", "montc"))
+#'
 #' \donttest{
+#' ## lavaan with bootstrap standard errors
+#' bmod <- lavaan::sem(mod.txt, data = rmedsem::hsbdemo, se = "bootstrap",
+#'                     bootstrap = 200, iseed = 1)
+#' rmedsem(bmod, indep = "math", med = "read", dep = "science")
+#'
 #' ## cSEM
 #' if (requireNamespace("cSEM", quietly = TRUE)) {
 #'   model <- "
@@ -237,145 +258,288 @@ utils::globalVariables(c(
 #' }
 #'
 #' @export
-rmedsem <- function (mod, indep, med, dep,
-                     approach = c("bk", "zlc"),
-                     p.threshold = 0.05,
-                     effect.size = c("RIT", "RID", "upsilon"),
-                     ...)
-  UseMethod("rmedsem")
-
-#' @rdname rmedsem
-#' @export
-rmedsem.default <- function(mod, indep, med, dep, ...){
-  stop(sprintf(paste0("rmedsem() does not support objects of class '%s'.\n",
-                      "Supported model classes are 'lavaan', 'blavaan', ",
-                      "'cSEMResults', 'modsem' and 'PlsModel' (plssem)."),
-               paste(class(mod), collapse="', '")), call.=FALSE)
-}
-
-#' Validate common rmedsem arguments
-#' @noRd
-validate_rmedsem_args <- function(indep, med, dep, approach, p.threshold, effect.size) {
-  check_string(indep, "indep")
-  check_string(med, "med")
-  check_string(dep, "dep")
-  if (anyDuplicated(c(indep, med, dep)))
-    stop("'indep', 'med' and 'dep' must be three different variables.", call.=FALSE)
-  if (!is.numeric(p.threshold) || length(p.threshold) != 1 || is.na(p.threshold) ||
-      p.threshold <= 0 || p.threshold >= 1)
-    stop("'p.threshold' must be a single number between 0 and 1.", call.=FALSE)
-  if (!is.character(approach) || length(approach) == 0 ||
-      !all(approach %in% c("bk", "zlc")))
-    stop("'approach' must be one or more of 'bk', 'zlc'.", call.=FALSE)
-  if (!is.null(effect.size) &&
-      (!is.character(effect.size) || !all(effect.size %in% c("RIT", "RID", "upsilon"))))
-    stop("'effect.size' must be NULL or one or more of 'RIT', 'RID', 'upsilon'.", call.=FALSE)
-}
-
-#' Argument checks
-#'
-#' Small helpers that stop with an informative message if an argument is not
-#' of the expected form.
-#' @param x the argument value
-#' @param name the argument name used in the error message
-#' @param min smallest allowed value
-#' @return `x` (invisibly)
-#' @noRd
-check_string <- function(x, name){
-  if (!is.character(x) || length(x) != 1 || is.na(x) || !nzchar(x))
-    stop(sprintf("'%s' must be a single, non-empty character string.", name), call.=FALSE)
-  invisible(x)
-}
-
-#' @rdname check_string
-#' @noRd
-check_flag <- function(x, name){
-  if (!is.logical(x) || length(x) != 1 || is.na(x))
-    stop(sprintf("'%s' must be a single logical value (TRUE or FALSE).", name), call.=FALSE)
-  invisible(x)
-}
-
-#' @rdname check_string
-#' @noRd
-check_count <- function(x, name, min=1){
-  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x != round(x) || x < min)
-    stop(sprintf("'%s' must be a single integer >= %d.", name, min), call.=FALSE)
-  invisible(x)
-}
-
-#' @rdname check_string
-#' @noRd
-check_ci_level <- function(x, name="ci.two.tailed"){
-  if (!is.numeric(x) || length(x) != 1 || is.na(x) || x <= 0 || x >= 1)
-    stop(sprintf("'%s' must be a single number between 0 and 1 (e.g., 0.95).", name),
-         call.=FALSE)
-  invisible(x)
-}
-
-#' Number of Monte-Carlo replications
-#'
-#' @param mcreps `NULL` (for backward compatibility; means 5000) or a positive
-#'   integer
-#' @return the number of Monte-Carlo samples
-#' @noRd
-resolve_mcreps <- function(mcreps){
-  if (is.null(mcreps))
-    return(5000L)
-  check_count(mcreps, "mcreps")
-  mcreps
-}
-
-#' Check that the mediation variables and paths exist in a model
-#'
-#' @param vars character vector with all variable names in the model
-#' @param paths data frame with columns `lhs` and `rhs`, one row per
-#'   regression path (`lhs ~ rhs`)
-#' @param indep,med,dep names of the independent, mediator and dependent
-#'   variable
-#' @return `NULL` (invisibly); stops with an informative error if a variable
-#'   or one of the paths X -> M, M -> Y and X -> Y is missing
-#' @noRd
-check_mediation_model <- function(vars, paths, indep, med, dep){
-  roles <- c(indep=indep, med=med, dep=dep)
-  missing.vars <- roles[!roles %in% vars]
-  if (length(missing.vars) > 0)
-    stop(sprintf("Variable %s not found in the model.\nVariables in the model: %s.",
-                 paste(sprintf("'%s' (argument '%s')", missing.vars, names(missing.vars)),
-                       collapse=", "),
-                 paste(sprintf("'%s'", unique(vars)), collapse=", ")),
-         call.=FALSE)
-
-  required <- data.frame(lhs=c(med, dep, dep), rhs=c(indep, med, indep),
-                         role=c("X -> M", "M -> Y", "X -> Y"))
-  has.path <- mapply(\(l, r) any(paths$lhs == l & paths$rhs == r),
-                     required$lhs, required$rhs)
-  if (!all(has.path)) {
-    miss <- required[!has.path, ]
-    stop(sprintf(paste0("The model does not contain the regression path(s) %s.\n",
-                        "rmedsem() requires the paths X -> M, M -> Y and X -> Y ",
-                        "to be estimated."),
-                 paste(sprintf("'%s ~ %s' (%s)", miss$lhs, miss$rhs, miss$role),
-                       collapse=", ")),
-         call.=FALSE)
+rmedsem <- function(mod, indep, med, dep,
+                    approach = c("bk", "zlc"),
+                    p.threshold = 0.05,
+                    effect.size = c("RIT", "RID", "upsilon"),
+                    standardized = TRUE, mcreps = 5000, ci.two.tailed = 0.95,
+                    moderator = NULL, inference = NULL, hdi = FALSE, ...){
+  validate_rmedsem_args(indep, med, dep, approach, p.threshold, effect.size)
+  check_flag(standardized, "standardized")
+  check_ci_level(ci.two.tailed)
+  mcreps <- resolve_mcreps(mcreps)
+  check_flag(hdi, "hdi")
+  if (!is.null(moderator)) {
+    check_string(moderator, "moderator")
+    if (moderator %in% c(indep, med, dep))
+      stop("'moderator' must be different from 'indep', 'med' and 'dep'.", call.=FALSE)
   }
-  invisible(NULL)
-}
+  level <- ci.two.tailed
 
-#' Name of a regression parameter in a variance-covariance matrix
-#'
-#' `lavaan` and `modsem` use the parameter label (if any) as row name in
-#' `vcov()`, otherwise `lhs~rhs`.
-#' @param partable a parameter table with columns `lhs`, `op`, `rhs` and
-#'   (optionally) `label`
-#' @param lhs,rhs left- and right-hand side of the regression path
-#' @return a single string
-#' @noRd
-vcov_name <- function(partable, lhs, rhs){
-  if (!is.null(partable$label)) {
-    lab <- partable$label[partable$lhs == lhs & partable$op == "~" & partable$rhs == rhs]
-    if (length(lab) == 1 && !is.na(lab) && nzchar(lab))
-      return(lab)
+  # model structure and paths
+  med_check(mod, ...)
+  struct <- med_structure(mod, ...)
+  indep <- get_correct_intterm(indep, struct$paths)
+  med <- get_correct_intterm(med, struct$paths)
+  dep <- get_correct_intterm(dep, struct$paths)
+  check_mediation_model(vars=struct$vars, paths=struct$paths,
+                        indep=indep, med=med, dep=dep)
+  paths <- mediation_paths(struct, indep, med, dep, moderator)
+
+  # estimates and draws
+  mod <- med_prepare(mod, ...)
+  est <- path_estimates(mod, paths, standardized, ...)
+  draws <- path_draws(mod, paths, est$standardized, ...)
+
+  # inference methods
+  methods <- resolve_inference(inference, draws, mcreps, hdi)
+  bayes <- "bayes" %in% names(methods)
+  if (bayes && length(methods) > 1)
+    stop("The posterior summary ('bayes') cannot be combined with other methods.",
+         call.=FALSE)
+  if (bayes)
+    approach <- character(0)
+  if ("bk" %in% approach && !"sobel" %in% names(methods))
+    stop("The Baron and Kenny approach ('bk') requires the Sobel test ('sobel') ",
+         "in 'inference'.", call.=FALSE)
+  zlc.method <- default_zlc_method(names(methods))
+  test <- function(method, effect)
+    run_test(methods[[method]], method, effect, est, draws, level)
+
+  # effects
+  effects <- med_effects()
+  indirect <- lapply(stats::setNames(names(methods), names(methods)),
+                     \(m) test(m, effects$indirect))
+  if (bayes) {
+    direct <- test(zlc.method, effects$direct)[c("coef", "se", "pval", "lower", "upper")]
+  } else {
+    direct <- wald_test(est$coef[["c"]], est$se[["c"]], level)
+    direct <- c(direct[c("coef", "se")], pval=est$pvalue[["c"]], direct[c("lower", "upper")])
   }
-  sprintf("%s~%s", lhs, rhs)
+  total <- test(zlc.method, effects$total)[c("coef", "se", "lower", "upper")]
+
+  res <- list(package=struct$package, standardized=est$standardized,
+              nobs=med_nobs(mod), ci.level=level,
+              ci.type=if (bayes && hdi) "HDI" else "CI",
+              vars=list(med=med, indep=indep, dep=dep),
+              est.methods=names(methods), zlc.method=zlc.method,
+              direct.effect=direct, total.effect=total)
+  res <- c(res, indirect)
+  res$med.approach <- approach
+  res$med.data <- list(sig_thresh=p.threshold,
+                       coefs=as.list(stats::setNames(est$coef[c("a", "b", "c")],
+                                                     c("moi", "dom", "doi"))),
+                       pvals=as.list(stats::setNames(est$pvalue[c("a", "b", "c")],
+                                                     c("moi", "dom", "doi"))))
+  res$classification <- classify(res)
+
+  if (!is.null(moderator))
+    res$moderation <- moderation_effects(est, test, zlc.method, bayes, res$vars,
+                                         moderator, level)
+
+  # effect sizes, Upsilon from standardized estimates
+  ups <- NULL
+  if ("upsilon" %in% effect.size) {
+    ab <- paths[paths$role %in% c("a", "b"), ]
+    if (bayes)
+      ups <- if (est$standardized) draws else path_draws(mod, ab, TRUE, ...)
+    else
+      ups <- if (est$standardized) est else path_estimates(mod, ab, TRUE, ...)
+  }
+  res$effect.size <- effect_sizes(effect.size, indirect[[zlc.method]][["coef"]],
+                                  direct[["coef"]], ups, level, hdi)
+
+  res$prior <- est$prior
+  if ("boot" %in% names(methods))
+    res$nboot <- nrow(draws)
+  if ("montc" %in% names(methods))
+    res$mcreps <- mcreps
+  class(res) <- "rmedsem"
+  res
 }
 
+
+#' Regression paths of the mediation model
+#'
+#' @param struct the result of `med_structure()`
+#' @param indep,med,dep names of X, M and Y (interaction terms resolved)
+#' @param moderator `NULL` or the name of the moderator W
+#' @return a data frame with columns `role` (`a`, `b`, `c` and, with a
+#'   moderator, `a3`, `b3`, `c3`), `lhs`, `rhs` and `exists` (whether the
+#'   model contains the path). Only the moderation paths can be missing.
+#' @noRd
+mediation_paths <- function(struct, indep, med, dep, moderator){
+  paths <- data.frame(role=c("a", "b", "c"), lhs=c(med, dep, dep),
+                      rhs=c(indep, med, indep))
+  if (!is.null(moderator)) {
+    if (!moderator %in% struct$vars)
+      stop(sprintf("Moderator '%s' not found in the model.", moderator), call.=FALSE)
+    xw <- get_correct_intterm(mod_c(indep, moderator), struct$paths, error=FALSE,
+                              return_err=mod_c(indep, moderator))
+    mw <- get_correct_intterm(mod_c(med, moderator), struct$paths, error=FALSE,
+                              return_err=mod_c(med, moderator))
+    paths <- rbind(paths, data.frame(role=c("a3", "b3", "c3"), lhs=c(med, dep, dep),
+                                     rhs=c(xw, mw, xw)))
+  }
+  key <- function(l, r) paste(l, r, sep="\r")
+  paths$exists <- key(paths$lhs, paths$rhs) %in% key(struct$paths$lhs, struct$paths$rhs)
+  if (!is.null(moderator) && !any(paths$exists[paths$role %in% c("a3", "b3")]))
+    stop(sprintf(paste0("The model contains no interaction term of moderator '%s' ",
+                        "with '%s' or '%s' (e.g., '%s:%s')."),
+                 moderator, indep, med, moderator, indep), call.=FALSE)
+  paths
+}
+
+
+#' Estimates of the mediation paths
+#'
+#' Calls `med_estimates()` for the paths in the model and names the
+#' estimates by their role; paths not in the model are fixed at zero.
+#' @param mod the fitted model
+#' @param paths the result of `mediation_paths()`
+#' @param standardized logical
+#' @param ... passed to `med_estimates()`
+#' @return a list with elements `coef`, `se`, `pvalue` (named vectors),
+#'   `vcov` (named matrix), `standardized` and `prior`. The variances in
+#'   `vcov` are the squared standard errors.
+#' @noRd
+path_estimates <- function(mod, paths, standardized, ...){
+  ex <- paths[paths$exists, ]
+  e <- med_estimates(mod, ex[, c("lhs", "rhs")], standardized=standardized, ...)
+  n.ex <- nrow(ex)
+  if (!is.list(e) || !is.data.frame(e$coef) || nrow(e$coef) != n.ex ||
+      !all(c("est", "se", "pvalue") %in% names(e$coef)) ||
+      !identical(dim(as.matrix(e$vcov)), c(n.ex, n.ex)))
+    stop("med_estimates() must return a list with elements 'coef' (a data frame ",
+         "with columns 'est', 'se' and 'pvalue', one row per path) and 'vcov' ",
+         "(a matrix with one row and column per path); see ?`rmedsem-backends`.",
+         call.=FALSE)
+  coef <- se <- stats::setNames(numeric(nrow(paths)), paths$role)
+  pvalue <- stats::setNames(rep(NA_real_, nrow(paths)), paths$role)
+  coef[ex$role] <- e$coef$est
+  se[ex$role] <- e$coef$se
+  pvalue[ex$role] <- e$coef$pvalue
+  V <- matrix(0, nrow(paths), nrow(paths), dimnames=list(paths$role, paths$role))
+  V[ex$role, ex$role] <- as.matrix(e$vcov)
+  diag(V) <- se^2
+  list(coef=coef, se=se, pvalue=pvalue, vcov=V,
+       standardized=if (is.null(e$standardized)) standardized else isTRUE(e$standardized),
+       prior=e$prior)
+}
+
+
+#' Draws of the mediation paths
+#'
+#' Calls `med_draws()` for the paths in the model and names the columns by
+#' their role; paths not in the model are fixed at zero.
+#' @param mod the fitted model
+#' @param paths the result of `mediation_paths()`
+#' @param standardized logical
+#' @param ... passed to `med_draws()`
+#' @return `NULL` or a matrix with one column per row of `paths` and
+#'   attribute `type`
+#' @noRd
+path_draws <- function(mod, paths, standardized, ...){
+  ex <- paths[paths$exists, ]
+  d <- med_draws(mod, ex[, c("lhs", "rhs")], standardized=standardized, ...)
+  if (is.null(d))
+    return(NULL)
+  type <- attr(d, "type")
+  if (!is.matrix(d) || ncol(d) != nrow(ex) ||
+      !(identical(type, "bootstrap") || identical(type, "posterior")))
+    stop("med_draws() must return NULL or a matrix with one column per path and ",
+         "attribute 'type' (\"bootstrap\" or \"posterior\"); see ?`rmedsem-backends`.",
+         call.=FALSE)
+  draws <- matrix(0, nrow(d), nrow(paths), dimnames=list(NULL, paths$role))
+  draws[, ex$role] <- d
+  attr(draws, "type") <- type
+  draws
+}
+
+
+#' Moderation effects of a moderated mediation model
+#'
+#' @param est the result of `path_estimates()`
+#' @param test a function `test(method, effect)`
+#' @param zlc.method the method for the index of moderated mediation
+#' @param bayes logical, whether the model is Bayesian
+#' @param vars list with elements `indep`, `med` and `dep`
+#' @param moderator name of the moderator
+#' @param level interval level
+#' @return a list, see section 'Value' of `rmedsem()`
+#' @noRd
+moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, level){
+  # lhs/rhs follow the lavaan convention (lhs ~ rhs, i.e., rhs -> lhs)
+  path_entry <- function(role, lhs, rhs) {
+    if (bayes) {
+      r <- test(zlc.method, med_effect(role, \(p) p[[role]]))
+    } else {
+      r <- wald_test(est$coef[[role]], est$se[[role]], level)
+      r[["pval"]] <- est$pvalue[[role]]
+    }
+    list(lhs=lhs, rhs=rhs, coef=est$coef[[role]], se=r[["se"]], pval=r[["pval"]],
+         lower=r[["lower"]], upper=r[["upper"]])
+  }
+  effect_entry <- function(r)
+    list(coef=r[["coef"]], se=r[["se"]], pval=r[["pval"]],
+         lower=r[["lower"]], upper=r[["upper"]])
+  effects <- med_effects()
+  list(has.moderator=TRUE,
+       moderator=moderator,
+       coefs=list(moi=path_entry("a3", vars$med, vars$indep),
+                  dom=path_entry("b3", vars$dep, vars$med),
+                  doi=path_entry("c3", vars$dep, vars$indep)),
+       total.effect=c(list(lhs=vars$dep, rhs=vars$indep),
+                      effect_entry(test(zlc.method, effects$total.moderation))),
+       indirect.effect=c(list(lhs=vars$dep, rhs=vars$indep, med=vars$med),
+                         effect_entry(test(zlc.method, effects$index))))
+}
+
+
+#' Effect sizes of the mediation effect
+#'
+#' @param which the requested effect sizes, a subset of
+#'   `c("RIT", "RID", "upsilon")`
+#' @param ind,dir estimates of the indirect and direct effect
+#' @param ups for Upsilon: `NULL`, the standardized estimates (result of
+#'   `path_estimates()`) or, for Bayesian models, a matrix of standardized
+#'   posterior draws with columns `a` and `b`
+#' @param level interval level (posterior draws only)
+#' @param hdi logical, highest density interval (posterior draws only)
+#' @return a list with (a subset of) elements `RIT`, `RID` and `upsilon`
+#' @noRd
+effect_sizes <- function(which, ind, dir, ups, level, hdi){
+  es <- list()
+  ind_eff <- abs(ind)
+  tot_eff <- abs(ind + dir)
+  dir_eff <- abs(dir)
+  if ("RIT" %in% which)
+    es$RIT <- list(es=ind_eff/tot_eff, ind_eff=ind_eff, tot_eff=tot_eff)
+  if ("RID" %in% which)
+    es$RID <- list(es=ind_eff/dir_eff, ind_eff=ind_eff, dir_eff=dir_eff)
+  if ("upsilon" %in% which) {
+    if (is.matrix(ups)) {
+      a <- ups[, "a"]
+      b <- ups[, "b"]
+      samples <- a^2 * b^2
+      ci <- credible_interval(samples, level, hdi)
+      es$upsilon <- list(unadjusted=mean(a)^2 * mean(b)^2,
+                         adjusted=(mean(a)^2 - stats::var(a)) * (mean(b)^2 - stats::var(b)),
+                         samples=samples,
+                         posterior_mean=mean(samples),
+                         posterior_median=stats::median(samples),
+                         lower=ci[1], upper=ci[2],
+                         beta_MX=mean(a), beta_YMX=mean(b),
+                         se_MX=stats::sd(a), se_YMX=stats::sd(b))
+    } else {
+      a <- ups$coef[["a"]]
+      b <- ups$coef[["b"]]
+      se_a <- ups$se[["a"]]
+      se_b <- ups$se[["b"]]
+      es$upsilon <- list(unadjusted=a^2 * b^2,
+                         adjusted=(a^2 - se_a^2) * (b^2 - se_b^2),
+                         beta_MX=a, beta_YMX=b, se_MX=se_a, se_YMX=se_b)
+    }
+  }
+  es
+}

@@ -32,7 +32,7 @@ test_that("blavaan: basic mediation works", {
   out <- rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65")
 
   expect_s3_class(out, "rmedsem")
-  expect_s3_class(out, "rmedsem_blavaan")
+  expect_identical(class(out), "rmedsem")
   expect_equal(out$package, "blavaan")
   expect_true(out$standardized)
 })

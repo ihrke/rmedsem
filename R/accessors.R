@@ -254,13 +254,9 @@ NULL
 #' @rdname rmedsem-methods
 #' @export
 summary.rmedsem <- function(object, ...) {
-  bk <- zlc <- NULL
-  if (!is.null(object$med.data)) {
-    if ("bk" %in% object$med.approach)
-      bk <- sub("^partial_.*", "partial", bk_type(object))
-    if ("zlc" %in% object$med.approach)
-      zlc <- zlc_type(object)
-  }
+  cl <- classification(object)
+  bk <- if (!is.null(cl$bk)) sub("^partial_.*", "partial", cl$bk)
+  zlc <- cl$zlc
   es <- object$effect.size
   effect.size <- c(RIT=es$RIT$es, RID=es$RID$es,
                    upsilon=es$upsilon$adjusted,
@@ -277,7 +273,7 @@ summary.rmedsem <- function(object, ...) {
     nobs         = object$nobs,
     ci.level     = object$ci.level,
     ci.type      = ci_type(object),
-    p.threshold  = object$med.data$sig_thresh,
+    p.threshold  = if (length(object$med.approach) > 0) object$med.data$sig_thresh,
     effects      = effects_table(object),
     mediation    = list(bk=bk, zlc=zlc),
     zlc.method   = if (!is.null(zlc)) zlc_method(object),

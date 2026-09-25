@@ -2,12 +2,25 @@
 
 #' @rdname rmedsem-backends
 #' @export
-med_check.cSEMResults <- function(mod, ...){
+med_check.cSEMResults <- function(mod, nbootstrap = 1000, seed = NULL, ...){
   if (!requireNamespace("cSEM", quietly = TRUE))
     stop("Package 'cSEM' is required for this model. Please install it.", call.=FALSE)
+  check_csem_args(nbootstrap, seed)
   if (!inherits(mod, "cSEMResults_default"))
     stop("Only single-group, first-order cSEM models (class 'cSEMResults_default') ",
          "are supported by rmedsem().", call.=FALSE)
+  invisible(NULL)
+}
+
+#' Check the bootstrap arguments for cSEM
+#' @param nbootstrap number of bootstrap samples
+#' @param seed `NULL` or the seed
+#' @return `NULL` (invisibly)
+#' @noRd
+check_csem_args <- function(nbootstrap, seed){
+  check_count(nbootstrap, "nbootstrap", min=2)
+  if (!is.null(seed))
+    check_count(seed, "seed", min=0)
   invisible(NULL)
 }
 
@@ -29,9 +42,7 @@ med_structure.cSEMResults <- function(mod, ...){
 #'   number generator, so that results can be reproduced with [set.seed()].
 #' @export
 med_prepare.cSEMResults <- function(mod, nbootstrap = 1000, seed = NULL, ...){
-  check_count(nbootstrap, "nbootstrap", min=2)
-  if (!is.null(seed))
-    check_count(seed, "seed", min=0)
+  check_csem_args(nbootstrap, seed)
   # cSEM re-seeds its RNG if no seed is given, which would make set.seed()
   # ineffective; draw the seed from R's RNG instead
   if (is.null(seed))

@@ -23,18 +23,6 @@ method_label <- function(methods){
 }
 
 
-#' Estimation method used for the Zhao, Lynch & Chen approach
-#'
-#' Uses `res$zlc.method` if present, otherwise the last element of
-#' `res$est.methods`.
-#' @param res an `rmedsem` object
-#' @return a single method name
-#' @noRd
-zlc_method <- function(res){
-  if (!is.null(res$zlc.method)) res$zlc.method else res$est.methods[length(res$est.methods)]
-}
-
-
 #' Print the Header of an rmedsem Object
 #' @param res an `rmedsem` object
 #' @return `NULL` (invisibly)
@@ -132,53 +120,6 @@ format_percent <- function(x){
 }
 
 
-#' Type of Mediation According to Baron and Kenny
-#'
-#' A p-value is considered significant if it is strictly smaller than the
-#' threshold; a p-value equal to the threshold (or `NA`) is not significant.
-#' @param res an `rmedsem` object with elements `med.data` and `sobel`
-#' @return one of `"none"` (STEP 1 or STEP 2 not significant), `"complete"`
-#'   (Sobel significant, STEP 3 not), `"partial"` (all significant),
-#'   `"partial_sobel_ns"` (STEP 3 significant, Sobel not) or
-#'   `"partial_all_ns"` (neither STEP 3 nor Sobel significant)
-#' @noRd
-bk_type <- function(res){
-  d <- res$med.data
-  sig <- function(p) isTRUE(p < d$sig_thresh)
-  if (!sig(d$pvals$moi) || !sig(d$pvals$dom))
-    return("none")
-  sobel.sig <- sig(res$sobel[["pval"]])
-  step3.sig <- sig(d$pvals$doi)
-  if (sobel.sig && !step3.sig) "complete"
-  else if (sobel.sig && step3.sig) "partial"
-  else if (step3.sig) "partial_sobel_ns"
-  else "partial_all_ns"
-}
-
-
-#' Type of Mediation According to Zhao, Lynch & Chen
-#'
-#' The test of the indirect effect is based on the method returned by
-#' `zlc_method()`. A p-value is considered significant if it is strictly
-#' smaller than the threshold; a p-value equal to the threshold (or `NA`) is
-#' not significant.
-#' @param res an `rmedsem` object with element `med.data`
-#' @return one of `"indirect-only"`, `"direct-only"`, `"no-effect"`,
-#'   `"complementary"` or `"competitive"`
-#' @noRd
-zlc_type <- function(res){
-  d <- res$med.data
-  sig <- function(p) isTRUE(p < d$sig_thresh)
-  ind.sig <- sig(res[[zlc_method(res)]][["pval"]])
-  dir.sig <- sig(d$pvals$doi)
-  if (ind.sig && !dir.sig) "indirect-only"
-  else if (!ind.sig && dir.sig) "direct-only"
-  else if (!ind.sig && !dir.sig) "no-effect"
-  else if (with(d$coefs, moi*dom*doi) > 0) "complementary"
-  else "competitive"
-}
-
-
 #' Print the Baron and Kenny Mediation Steps
 #'
 #' @param res an `rmedsem` object
@@ -198,7 +139,7 @@ print_bk <- function(res, indent=3){
   step3 <- sprintf("%sSTEP 3 - '%s' -> '%s' (X -> Y) with B=%5.3f and %s\n",
                    indstr, res$vars$indep, res$vars$dep, d$coefs$doi, format_step_p(d$pvals$doi))
 
-  type <- bk_type(res)
+  type <- classification(res)$bk
   steps <- if (type == "none") c(step1, step2) else c(step1, step2, step3)
   conclusion <- switch(type,
     none = c(
@@ -238,7 +179,7 @@ print_zlc <- function(res, indent=3){
   step1 <- sprintf("  STEP 1 - '%s' -> '%s' (X -> Y) with B=%5.3f and %s\n",
                    res$vars$indep, res$vars$dep, d$coefs$doi, format_step_p(d$pvals$doi))
 
-  conclusion <- switch(zlc_type(res),
+  conclusion <- switch(classification(res)$zlc,
     "indirect-only" = c(
       sprintf("As the %s test above is significant and STEP 1 is not\n", zlc.lab),
       "significant there is indirect-only mediation (full mediation).\n"),
@@ -403,40 +344,33 @@ print_moderation <- function(res, ci_moderation=FALSE){
 }
 
 
+#' Whether an rmedsem object contains a posterior summary
+#' @param res an `rmedsem` object
+#' @return logical
+#' @noRd
+is_bayes <- function(res)
+  "bayes" %in% res$est.methods
+
+
 #' @rdname rmedsem-methods
 #' @export
-print.rmedsem <- function(x, digits=3, indent=3, ...){
+print.rmedsem <- function(x, digits=3, indent=3, ci_moderation=FALSE, ...){
   check_count(digits, "digits")
   check_count(indent, "indent", min=0)
+  check_flag(ci_moderation, "ci_moderation")
   print_header(x)
-  print_freq_table(x, digits=digits)
+  if (is_bayes(x)) {
+    if (!is.null(x$prior$beta))
+      cat(sprintf("Prior (regression coefs): %s\n", x$prior$beta))
+    print_bayes_table(x, digits=digits)
+  } else {
+    print_freq_table(x, digits=digits)
+  }
   if ("bk" %in% x$med.approach)
     print_bk(x, indent=indent)
   if ("zlc" %in% x$med.approach)
     print_zlc(x, indent=indent)
   print_effectsize(x, digits=digits, indent=indent)
-  invisible(x)
-}
-
-
-#' @rdname rmedsem-methods
-#' @export
-print.rmedsem_blavaan <- function(x, digits=3, indent=3, ...){
-  check_count(digits, "digits")
-  check_count(indent, "indent", min=0)
-  print_header(x)
-  cat(sprintf("Prior (regression coefs): %s\n", x$prior$beta))
-  print_bayes_table(x, digits=digits)
-  print_effectsize(x, digits=digits, indent=indent)
-  invisible(x)
-}
-
-
-#' @rdname rmedsem-methods
-#' @export
-print.rmedsem_modsem <- function(x, digits=3, indent=3, ci_moderation=FALSE, ...){
-  check_flag(ci_moderation, "ci_moderation")
-  NextMethod()
   if (isTRUE(x$moderation$has.moderator))
     print_moderation(x, ci_moderation=ci_moderation)
   invisible(x)

@@ -1,0 +1,224 @@
+# Internal helpers: argument checks, model checks and name resolution
+
+#' Validate common rmedsem arguments
+#' @noRd
+validate_rmedsem_args <- function(indep, med, dep, approach, p.threshold, effect.size) {
+  check_string(indep, "indep")
+  check_string(med, "med")
+  check_string(dep, "dep")
+  if (anyDuplicated(c(indep, med, dep)))
+    stop("'indep', 'med' and 'dep' must be three different variables.", call.=FALSE)
+  if (!is.numeric(p.threshold) || length(p.threshold) != 1 || is.na(p.threshold) ||
+      p.threshold <= 0 || p.threshold >= 1)
+    stop("'p.threshold' must be a single number between 0 and 1.", call.=FALSE)
+  if (!is.character(approach) || length(approach) == 0 ||
+      !all(approach %in% c("bk", "zlc")))
+    stop("'approach' must be one or more of 'bk', 'zlc'.", call.=FALSE)
+  if (!is.null(effect.size) &&
+      (!is.character(effect.size) || !all(effect.size %in% c("RIT", "RID", "upsilon"))))
+    stop("'effect.size' must be NULL or one or more of 'RIT', 'RID', 'upsilon'.", call.=FALSE)
+}
+
+#' Argument checks
+#'
+#' Small helpers that stop with an informative message if an argument is not
+#' of the expected form.
+#' @param x the argument value
+#' @param name the argument name used in the error message
+#' @param min smallest allowed value
+#' @return `x` (invisibly)
+#' @noRd
+check_string <- function(x, name){
+  if (!is.character(x) || length(x) != 1 || is.na(x) || !nzchar(x))
+    stop(sprintf("'%s' must be a single, non-empty character string.", name), call.=FALSE)
+  invisible(x)
+}
+
+#' @rdname check_string
+#' @noRd
+check_flag <- function(x, name){
+  if (!is.logical(x) || length(x) != 1 || is.na(x))
+    stop(sprintf("'%s' must be a single logical value (TRUE or FALSE).", name), call.=FALSE)
+  invisible(x)
+}
+
+#' @rdname check_string
+#' @noRd
+check_count <- function(x, name, min=1){
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x != round(x) || x < min)
+    stop(sprintf("'%s' must be a single integer >= %d.", name, min), call.=FALSE)
+  invisible(x)
+}
+
+#' @rdname check_string
+#' @noRd
+check_ci_level <- function(x, name="ci.two.tailed"){
+  if (!is.numeric(x) || length(x) != 1 || is.na(x) || x <= 0 || x >= 1)
+    stop(sprintf("'%s' must be a single number between 0 and 1 (e.g., 0.95).", name),
+         call.=FALSE)
+  invisible(x)
+}
+
+#' Number of Monte-Carlo replications
+#'
+#' @param mcreps `NULL` (for backward compatibility; means 5000) or a positive
+#'   integer
+#' @return the number of Monte-Carlo samples
+#' @noRd
+resolve_mcreps <- function(mcreps){
+  if (is.null(mcreps))
+    return(5000L)
+  check_count(mcreps, "mcreps")
+  mcreps
+}
+
+#' Check that the mediation variables and paths exist in a model
+#'
+#' @param vars character vector with all variable names in the model
+#' @param paths data frame with columns `lhs` and `rhs`, one row per
+#'   regression path (`lhs ~ rhs`)
+#' @param indep,med,dep names of the independent, mediator and dependent
+#'   variable
+#' @return `NULL` (invisibly); stops with an informative error if a variable
+#'   or one of the paths X -> M, M -> Y and X -> Y is missing
+#' @noRd
+check_mediation_model <- function(vars, paths, indep, med, dep){
+  roles <- c(indep=indep, med=med, dep=dep)
+  missing.vars <- roles[!roles %in% vars]
+  if (length(missing.vars) > 0)
+    stop(sprintf("Variable %s not found in the model.\nVariables in the model: %s.",
+                 paste(sprintf("'%s' (argument '%s')", missing.vars, names(missing.vars)),
+                       collapse=", "),
+                 paste(sprintf("'%s'", unique(vars)), collapse=", ")),
+         call.=FALSE)
+
+  required <- data.frame(lhs=c(med, dep, dep), rhs=c(indep, med, indep),
+                         role=c("X -> M", "M -> Y", "X -> Y"))
+  has.path <- mapply(\(l, r) any(paths$lhs == l & paths$rhs == r),
+                     required$lhs, required$rhs)
+  if (!all(has.path)) {
+    miss <- required[!has.path, ]
+    stop(sprintf(paste0("The model does not contain the regression path(s) %s.\n",
+                        "rmedsem() requires the paths X -> M, M -> Y and X -> Y ",
+                        "to be estimated."),
+                 paste(sprintf("'%s ~ %s' (%s)", miss$lhs, miss$rhs, miss$role),
+                       collapse=", ")),
+         call.=FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Name of a regression parameter in a variance-covariance matrix
+#'
+#' `lavaan` and `modsem` use the parameter label (if any) as row name in
+#' `vcov()`, otherwise `lhs~rhs`.
+#' @param partable a parameter table with columns `lhs`, `op`, `rhs` and
+#'   (optionally) `label`
+#' @param lhs,rhs left- and right-hand side of the regression path
+#' @return a single string
+#' @noRd
+vcov_name <- function(partable, lhs, rhs){
+  if (!is.null(partable$label)) {
+    lab <- partable$label[partable$lhs == lhs & partable$op == "~" & partable$rhs == rhs]
+    if (length(lab) == 1 && !is.na(lab) && nzchar(lab))
+      return(lab)
+  }
+  sprintf("%s~%s", lhs, rhs)
+}
+
+
+# Interaction terms and variance-covariance matrices
+
+#' Reverse the order of an interaction term, e.g. "X:W" -> "W:X"
+#' @noRd
+reverse_intterm <- function(xz) {
+  if (length(xz) != 1) stop("xz must be a single string")
+  paste0(rev(strsplit(xz, ":")[[1]]), collapse = ":")
+}
+
+
+#' @noRd
+str_remove <- function(x, pattern) {
+  gsub(pattern=pattern, replacement="", x=x)
+}
+
+
+#' Name of an interaction term, e.g. mod_c("X", "W") -> "X:W"
+#' @noRd
+mod_c <- function(...) {
+  paste(..., sep = ":")
+}
+
+
+#' Name of an interaction term as used in the model
+#'
+#' An interaction of X and W may be called `X:W`, `W:X`, `XW` or `WX`.
+#' @param x a variable name; names without `:` are returned unchanged
+#' @param parTable a data frame with column `rhs`
+#' @param error logical, whether to stop if the term is not found
+#' @param return_err value returned if the term is not found and `error` is
+#'   `FALSE`
+#' @return the name of the term in `parTable$rhs`
+#' @noRd
+get_correct_intterm <- function(x, parTable, error=TRUE, return_err=NULL) {
+  if (length(x) != 1) stop("x must be a single string")
+  else if (is.null(x) || !grepl(":", x)) return(x)
+
+  rhs <- parTable$rhs
+
+  x_z <- x
+  z_x <- reverse_intterm(x_z)
+  xz <- str_remove(x_z, ":")
+  zx <- str_remove(z_x, ":")
+
+  if       (xz %in% rhs) xz
+  else if  (zx %in% rhs) zx
+  else if (x_z %in% rhs) x_z
+  else if (z_x %in% rhs) z_x
+  else if (error) stop(sprintf("Interaction term '%s' not found in the model.", x), call.=FALSE)
+  else return_err
+}
+
+
+#' Submatrix of a square matrix, with zero rows/columns for missing names
+#' @noRd
+get_sub_squaremat <- function(M, names) {
+    missing_names <-  setdiff(names, colnames(M))
+    matching_names <- intersect(names, colnames(M))
+
+    M <- M[matching_names, matching_names, drop=FALSE]
+    k <- length(missing_names)
+    m <- ncol(M)
+
+    KK <- matrix(0, nrow=k, ncol=k, dimnames=list(missing_names, missing_names))
+    KM <- matrix(0, nrow=k, ncol=m, dimnames=list(missing_names, colnames(M)))
+    MK <- t(KM)
+
+    Z <- cbind(rbind(M, KM),
+               rbind(MK, KK))
+
+    Z[names, names, drop=FALSE] # sort values by names
+}
+
+
+#' Rescale a variance-covariance matrix to new variances
+#'
+#' Keeps the correlations; rows with a new variance of zero are left
+#' unchanged.
+#' @noRd
+rescale_vcov <- function(vcov, rescaled_variances) {
+  is_zero <- rescaled_variances == 0
+  S <- vcov[!is_zero, !is_zero, drop=FALSE]
+  k <- nrow(S)
+
+  D_old_inv <- diag(1 / sqrt(diag(S)), nrow=k)
+  D_new <- diag(sqrt(rescaled_variances[!is_zero]), nrow=k)
+
+  R <- D_old_inv %*% S %*% D_old_inv
+  Z <- D_new %*% R %*% D_new
+
+  V <- vcov
+  V[!is_zero, !is_zero] <- Z
+
+  V
+}

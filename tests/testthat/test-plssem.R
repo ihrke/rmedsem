@@ -25,7 +25,7 @@ test_that("plssem: basic mediation returns correct structure", {
 
   out <- rmedsem(fit_pls_simple(), indep = "OwnLook", med = "SelfEst",
                  dep = "MentWell")
-  expect_s3_class(out, "rmedsem_plssem")
+  expect_identical(class(out), "rmedsem")
   expect_s3_class(out, "rmedsem")
   expect_equal(out$package, "plssem")
   expect_equal(out$est.methods, c("sobel", "delta", "boot"))
