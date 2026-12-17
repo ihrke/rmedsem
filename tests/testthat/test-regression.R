@@ -1,21 +1,49 @@
 # Compares the results with those of rmedsem 1.1.1 (tests/testthat/_ref/).
-# Deterministic quantities must agree to 1e-10. Quantities based on
-# Monte-Carlo samples, and bootstrap p-values and intervals of cSEM (which
-# were taken from cSEM's own tables in 1.1.1), must agree within a tolerance.
+# The references were made with lavaan 0.7-2, modsem 1.0.22 and plssem 0.1.4.
+# Quantities that rmedsem computes deterministically from the backend's output
+# must agree within `backend_tol`, which allows for numerical changes in newer
+# versions of the backends (e.g. modsem's LMS optimizer, plssem's own bootstrap
+# for the SEs of MC-PLS models). Quantities based on rmedsem's Monte-Carlo
+# samples, and bootstrap p-values and intervals of cSEM (which were taken from
+# cSEM's own tables in 1.1.1), must agree within a looser tolerance.
+# P-values are compared on the scale of the normal quantile.
 
 ref_path <- function(name) test_path("_ref", paste0(name, ".rds"))
 
-# numbers agree to `tol` (relative); p-values below 0.001 count as equal
+# numbers agree to `tol` (relative); p-values are compared as normal
+# quantiles, and p-values below 0.001 count as equal
 expect_close <- function(new, ref, tol, label) {
-  new <- unlist(new)
-  ref <- unlist(ref)
+  # non-numeric parts (e.g. variable names) must be identical
+  other <- function(x) unlist(rapply(as.list(x), identity, classes=c("character", "logical"),
+                                     how="unlist"))
+  expect_identical(other(new), other(ref), label = sprintf("%s (non-numeric)", label))
+  numeric_part <- function(x) unlist(rapply(as.list(x), identity, classes=c("numeric", "integer"),
+                                            how="unlist"))
+  new <- numeric_part(new)
+  ref <- numeric_part(ref)
+  if (is.null(names(ref)) && length(ref) == 1 && length(new) == 1)
+    names(new) <- names(ref) <- "value"
   expect_setequal(names(new), names(ref))
   for (n in names(ref)) {
-    if (grepl("pval|pvpos|pvneg", n) && isTRUE(ref[[n]] < 0.001 && new[[n]] < 0.001))
-      next
-    expect_equal(new[[n]], ref[[n]], tolerance = tol, label = sprintf("%s$%s", label, n))
+    nw <- new[[n]]
+    rf <- ref[[n]]
+    if (grepl("pval|pvpos|pvneg", n) && !is.na(rf)) {
+      if (isTRUE(rf < 0.001 && nw < 0.001))
+        next
+      nw <- stats::qnorm(nw/2)
+      rf <- stats::qnorm(rf/2)
+    }
+    expect_equal(nw, rf, tolerance = tol, label = sprintf("%s$%s", label, n))
   }
 }
+
+# tolerance for deterministic quantities, by case
+backend_tol <- list(
+  lavaan_std = 1e-8, lavaan_unstd = 1e-8, lavaan_latent = 1e-8,
+  csem = 1e-8, blavaan_et = 1e-8, blavaan_hdi = 1e-8,
+  plssem = 1e-6, plssem_mcpls = 0.05,
+  modsem_simple = 0.02, modsem_medmod = 0.02, modsem_modmed = 0.02
+)
 
 # which parts of the result are simulation-based in the new or old version
 stochastic <- list(
@@ -44,21 +72,22 @@ for (name in names(regression_cases)) {
       expect_identical(new[[el]], ref[[el]], label = el)
     expect_equal(new$nobs, ref$nobs)
 
+    tol <- backend_tol[[name]]
     for (el in setdiff(ref$est.methods, stochastic[[name]]))
-      expect_equal(new[[el]], ref[[el]], tolerance = 1e-10, label = el)
-    expect_equal(new$direct.effect, ref$direct.effect, tolerance = 1e-10)
-    expect_equal(new$effect.size, ref$effect.size, tolerance = 1e-10)
+      expect_close(new[[el]], ref[[el]], tol, el)
+    expect_close(new$direct.effect, ref$direct.effect, tol, "direct.effect")
+    expect_close(new$effect.size, ref$effect.size, tol, "effect.size")
     if (!is.null(ref$med.data)) {
-      expect_equal(new$med.data, ref$med.data, tolerance = 1e-10)
+      expect_close(new$med.data, ref$med.data, tol, "med.data")
       expect_identical(new$med.approach, ref$med.approach)
     }
 
     # the point estimate of the total effect is deterministic, except for
     # the Monte-Carlo mean used by lavaan and modsem in 1.1.1
-    total_tol <- if ("total.effect" %in% stochastic[[name]]) 0.05 else 1e-10
+    total_tol <- if ("total.effect" %in% stochastic[[name]]) max(0.05, tol) else tol
     expect_close(new$total.effect, ref$total.effect, total_tol, "total.effect")
     for (el in intersect(ref$est.methods, stochastic[[name]]))
-      expect_close(new[[el]], ref[[el]], 0.05, el)
+      expect_close(new[[el]], ref[[el]], max(0.05, tol), el)
 
     if (isTRUE(ref$moderation$has.moderator)) {
       expect_identical(new$moderation$moderator, ref$moderation$moderator)
@@ -67,10 +96,10 @@ for (name in names(regression_cases)) {
         if (e$coef == 0 && e$se == 0) e$pval <- NA_real_
         e
       })
-      expect_equal(new$moderation$coefs, ref_coefs, tolerance = 1e-10)
+      expect_close(new$moderation$coefs, ref_coefs, tol, "moderation$coefs")
       for (el in c("indirect.effect", "total.effect")) {
-        expect_equal(new$moderation[[el]]$coef, ref$moderation[[el]]$coef,
-                     tolerance = 1e-10)
+        expect_close(new$moderation[[el]]$coef, ref$moderation[[el]]$coef, tol,
+                     sprintf("moderation$%s$coef", el))
         expect_close(new$moderation[[el]][c("se", "pval", "lower", "upper")],
                      ref$moderation[[el]][c("se", "pval", "lower", "upper")],
                      0.1, el)
