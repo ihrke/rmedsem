@@ -41,6 +41,12 @@ the comments of the editor of the Journal of Statistical Software.
   a normal approximation and could contradict the printed interval when the
   distribution of a * b is skewed. Results with the Sobel and delta tests are
   unchanged. The decisions are stored in the new element `significant`.
+* If the model has other directed paths from X to Y than X -> Y and
+  X -> M -> Y (e.g. through a second mediator), `rmedsem()` warns that the
+  reported total effect is a * b + c for the selected mediator only. These
+  paths are stored in the new element `other.routes`; RIT is then not
+  interpreted, `summary()` labels the total effect, and the effect plot is
+  not available.
 * All Monte-Carlo results of one analysis (indirect, total and moderation
   effects) are computed from the same Monte-Carlo draws.
   `med_test_montecarlo()` has a new argument `theta` for draws made

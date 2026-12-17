@@ -232,3 +232,47 @@ test_that("lavaan: moderated mediation with a product-indicator latent variable"
   expect_error(rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
                        moderator = "foo"), "Moderator 'foo' not found")
 })
+
+
+# --- other directed paths from X to Y ---
+
+two_mediator_fit <- function()
+  lavaan::sem("
+    read ~ a * math
+    write ~ d * math
+    science ~ b * read + c * math + e * write
+    ab_c := a*b + c
+    total := a*b + c + d*e
+  ", data = rmedsem::hsbdemo)
+
+test_that("other paths from X to Y are detected and the total is labelled", {
+  fit <- two_mediator_fit()
+  expect_warning(out <- rmedsem(fit, "math", "read", "science", standardized = FALSE),
+                 "other directed paths from 'math' to 'science'")
+  expect_identical(out$other.routes, "math -> write -> science")
+  # the reported total is a * b + c (lavaan's defined parameter), not the
+  # total effect of math on science
+  pe <- lavaan::parameterEstimates(fit)
+  expect_equal(out$total.effect[["coef"]], pe$est[pe$lhs == "ab_c"], tolerance = 1e-10)
+  expect_false(isTRUE(all.equal(out$total.effect[["coef"]], pe$est[pe$lhs == "total"])))
+  # RIT is not interpreted, the effect plot is not available
+  expect_match(effect_size_problem(out, "RIT"), "other paths from X to Y")
+  expect_output(print(summary(out)), "'Total' is a \\* b \\+ c for 'read' only")
+  expect_error(plot(out, type = "effect"), "effect plot is not available")
+})
+
+test_that("covariates and paths into X do not count as other paths", {
+  d <- transform(rmedsem::hsbdemo, ses2 = as.numeric(factor(ses)))
+  fit <- lavaan::sem("math ~ ses2\n read ~ math + ses2\n science ~ read + math + ses2",
+                     data = d)
+  expect_no_warning(out <- rmedsem(fit, "math", "read", "science"))
+  expect_identical(out$other.routes, character(0))
+})
+
+test_that("other_routes() finds paths through and around the mediator", {
+  p <- data.frame(lhs = c("W", "M", "Y", "Y"), rhs = c("X", "W", "M", "X"))
+  expect_identical(other_routes(p, "X", "M", "Y"), "X -> W -> M -> Y")
+  # feedback loop between X and M: no other paths
+  p <- data.frame(lhs = c("M", "X", "Y", "Y"), rhs = c("X", "M", "M", "X"))
+  expect_identical(other_routes(p, "X", "M", "Y"), character(0))
+})

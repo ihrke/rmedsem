@@ -233,6 +233,8 @@ sig_threshold <- function(res){
 #' @noRd
 effect_size_problem <- function(res, which){
   es <- res$effect.size
+  if (which == "RIT" && length(res$other.routes) > 0)
+    return("the model has other paths from X to Y")
   if (which == "RIT") {
     if (abs(es$RIT$tot_eff) < 0.2)
       return(sprintf("total effect %5.3f is too small (< 0.2)", es$RIT$tot_eff))

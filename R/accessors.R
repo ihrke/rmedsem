@@ -273,7 +273,8 @@ summary.rmedsem <- function(object, ...) {
     mediation    = list(bk=bk, zlc=zlc),
     zlc.method   = if (!is.null(zlc)) zlc_method(object),
     effect.size  = effect.size,
-    effect.size.problems = if (is.null(problems)) character(0) else problems
+    effect.size.problems = if (is.null(problems)) character(0) else problems,
+    other.routes = object$other.routes
   ), class = "summary.rmedsem")
 }
 
@@ -303,6 +304,11 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
   ci.level <- if (is.null(x$ci.level)) 0.95 else x$ci.level
   cat(sprintf("Effects (%s %s):\n", format_percent(ci.level), ci_type(x)))
   print(tab)
+  if (length(x$other.routes) > 0)
+    cat(strwrap(sprintf(paste("Note: 'Total' is a * b + c for '%s' only; the model has other",
+                              "paths from '%s' to '%s' (%s)."),
+                        x$vars$med, x$vars$indep, x$vars$dep,
+                        paste(x$other.routes, collapse=", ")), width=80), sep="\n")
   if (bayes)
     cat("For Bayesian estimates, 'p-value' is the posterior probability of",
         "the opposite sign.\n", sep="\n")

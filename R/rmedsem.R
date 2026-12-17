@@ -99,6 +99,10 @@ utils::globalVariables(c(
 #'   \item{`zlc.method`}{the method used for the Zhao, Lynch & Chen approach
 #'     and for the total and moderation effects: the last entry of
 #'     `est.methods` other than `"sobel"` and `"delta"`.}
+#'   \item{`other.routes`}{character vector of directed paths from X to Y
+#'     other than X -> Y and X -> M -> Y (e.g. through a second mediator).
+#'     If there are any, `total.effect` is a * b + c for the mediator M
+#'     only, not the total effect of X on Y, and RIT is not interpreted.}
 #'   \item{`significant`}{named logical vector, one element per entry in
 #'     `est.methods`: whether the interval of the method at level
 #'     `1 - p.threshold` excludes zero (see `p.threshold`); `NULL` for
@@ -294,6 +298,14 @@ rmedsem <- function(mod, indep, med, dep,
   check_mediation_model(vars=struct$vars, paths=struct$paths,
                         indep=indep, med=med, dep=dep)
   paths <- mediation_paths(struct, indep, med, dep, moderator)
+  routes <- other_routes(struct$paths, indep, med, dep)
+  if (length(routes) > 0)
+    warning(sprintf(paste0("The model has other directed paths from '%s' to '%s' (%s). ",
+                           "The reported total effect is a * b + c for the mediator '%s' ",
+                           "only, not the total effect of '%s' on '%s', and RIT is not ",
+                           "interpreted."),
+                    indep, dep, paste(routes, collapse=", "), med, indep, dep),
+            call.=FALSE)
 
   # estimates and draws
   mod <- med_prepare(mod, ...)
@@ -338,6 +350,7 @@ rmedsem <- function(mod, indep, med, dep,
               vars=list(med=med, indep=indep, dep=dep),
               est.methods=names(methods), zlc.method=zlc.method,
               significant=significant,
+              other.routes=routes,
               direct.effect=direct, total.effect=total)
   res <- c(res, indirect)
   res$med.approach <- approach

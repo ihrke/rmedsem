@@ -6,6 +6,11 @@ plot_effect <- function(res, description=TRUE){
   check_flag(description, "description")
   if (is.null(res$effect.size$RIT) || is.null(res$effect.size$RID))
     stop("Both RIT and RID effect sizes are required. Re-run rmedsem() with effect.size = c('RIT', 'RID').")
+  if (length(res$other.routes) > 0)
+    stop(sprintf(paste0("The effect plot is not available: the model has other paths from ",
+                        "'%s' to '%s' (%s), so the total effect is not a * b + c."),
+                 res$vars$indep, res$vars$dep, paste(res$other.routes, collapse=", ")),
+         call.=FALSE)
   es <- res$effect.size
   if(es$RIT$tot_eff<es$RIT$ind_eff){
     warning("Total effect is smaller than indirect effect!\nEffect sizes should not be interpreted.")

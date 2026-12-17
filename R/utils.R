@@ -222,3 +222,29 @@ rescale_vcov <- function(vcov, rescaled_variances) {
 
   V
 }
+
+
+#' Directed paths from X to Y other than X -> Y and X -> M -> Y
+#'
+#' If the model has other directed paths from X to Y (e.g. through a second
+#' mediator), a * b + c is not the total effect of X on Y.
+#' @param paths data frame of regression paths with columns `lhs` (outcome)
+#'   and `rhs` (predictor), as returned by `med_structure()`
+#' @param indep,med,dep names of X, M and Y
+#' @return character vector of the other paths, e.g. `"X -> W -> Y"`
+#' @noRd
+other_routes <- function(paths, indep, med, dep){
+  succ <- split(paths$lhs, paths$rhs)
+  routes <- character(0)
+  walk <- function(node, visited){
+    if (node == dep) {
+      routes <<- c(routes, paste(visited, collapse=" -> "))
+      return(invisible(NULL))
+    }
+    for (nxt in setdiff(succ[[node]], visited))
+      walk(nxt, c(visited, nxt))
+  }
+  walk(indep, indep)
+  setdiff(routes, c(paste(indep, dep, sep=" -> "),
+                    paste(indep, med, dep, sep=" -> ")))
+}

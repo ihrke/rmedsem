@@ -105,6 +105,10 @@ for \code{"bayes"}).}
 \item{\code{zlc.method}}{the method used for the Zhao, Lynch & Chen approach
 and for the total and moderation effects: the last entry of
 \code{est.methods} other than \code{"sobel"} and \code{"delta"}.}
+\item{\code{other.routes}}{character vector of directed paths from X to Y
+other than X -> Y and X -> M -> Y (e.g. through a second mediator).
+If there are any, \code{total.effect} is a * b + c for the mediator M
+only, not the total effect of X on Y, and RIT is not interpreted.}
 \item{\code{significant}}{named logical vector, one element per entry in
 \code{est.methods}: whether the interval of the method at level
 \code{1 - p.threshold} excludes zero (see \code{p.threshold}); \code{NULL} for
