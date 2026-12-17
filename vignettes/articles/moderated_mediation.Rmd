@@ -123,7 +123,7 @@ model2 <- "
 est2 <- modsem(model2, data = rmedsem::mchoice, method="lms")
 ```
 
-`rmedsem()` will automatically detect the paths wich are moderated by the `moderator`
+`rmedsem()` will automatically detect the paths that are moderated by the `moderator`
 and tailor the output accordingly.
 
 
