@@ -276,3 +276,36 @@ test_that("other_routes() finds paths through and around the mediator", {
   p <- data.frame(lhs = c("M", "X", "Y", "Y"), rhs = c("X", "M", "M", "X"))
   expect_identical(other_routes(p, "X", "M", "Y"), character(0))
 })
+
+
+# --- equality constraints and fixed paths ---
+
+test_that("equality-constrained paths get the right covariances", {
+  fit <- lavaan::sem("read ~ a * math\n science ~ a * read + math\n ind := a*a",
+                     data = rmedsem::hsbdemo)
+  # unstandardized: same as lavaan's defined parameter
+  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE)
+  pe <- lavaan::parameterEstimates(fit)
+  expect_equal(out$delta[["se"]], pe$se[pe$lhs == "ind"], tolerance = 1e-8)
+  # standardized: delta method with the standardized vcov, by position
+  out <- rmedsem(fit, "math", "read", "science")
+  ss <- lavaan::standardizedSolution(fit)
+  V <- lavaan::lavInspect(fit, "vcov.std.all")[1:3, 1:3]
+  g <- c(ss$est.std[2], ss$est.std[1], 0)
+  expect_equal(out$delta[["se"]], sqrt(drop(g %*% V %*% g)), tolerance = 1e-10)
+})
+
+test_that("the delta SE agrees with lavaan's defined parameter", {
+  fit <- lavaan::sem("read ~ a * math\n science ~ b * read + math\n ind := a*b",
+                     data = rmedsem::hsbdemo)
+  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE)
+  pe <- lavaan::parameterEstimates(fit)
+  expect_equal(out$delta[["coef"]], pe$est[pe$lhs == "ind"], tolerance = 1e-10)
+  expect_equal(out$delta[["se"]], pe$se[pe$lhs == "ind"], tolerance = 1e-8)
+})
+
+test_that("fixed paths give a clear error", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + 0*math", data = rmedsem::hsbdemo)
+  expect_error(rmedsem(fit, "math", "read", "science"),
+               "'science ~ math' are fixed in the model")
+})

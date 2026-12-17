@@ -25,6 +25,21 @@ lavaan_structure <- function(mod, package){
        paths=pt[pt$op == "~", c("lhs", "rhs")])
 }
 
+#' Positions of the paths among the free parameters of a lavaan model
+#' @param pt the parameter table
+#' @param paths data frame with columns `lhs` and `rhs`
+#' @return integer vector; stops if a path is fixed
+#' @noRd
+free_index <- function(pt, paths){
+  free <- pt$free[path_rows(pt, paths)]
+  if (any(free == 0))
+    stop(sprintf(paste0("The path(s) %s are fixed in the model. rmedsem() requires the ",
+                        "paths X -> M, M -> Y and X -> Y to be freely estimated."),
+                 paste(sprintf("'%s ~ %s'", paths$lhs[free == 0], paths$rhs[free == 0]),
+                       collapse=", ")), call.=FALSE)
+  free
+}
+
 #' @rdname rmedsem-backends
 #' @export
 med_check.lavaan <- function(mod, ...){
@@ -51,9 +66,10 @@ med_estimates.lavaan <- function(mod, paths, standardized = TRUE, ...){
     V <- lavaan::vcov(mod)
     tab <- lavaan::parameterEstimates(mod)
   }
-  pt <- lavaan::parTable(mod)
-  names <- mapply(\(l, r) vcov_name(pt, l, r), paths$lhs, paths$rhs)
-  estimates_list(tab, path_rows(tab, paths), V[names, names, drop=FALSE], standardized)
+  # rows of the vcov are the free parameters, in the order of pt$free;
+  # labels can be shared by several parameters (equality constraints)
+  free <- free_index(lavaan::parTable(mod), paths)
+  estimates_list(tab, path_rows(tab, paths), V[free, free, drop=FALSE], standardized)
 }
 
 #' @rdname rmedsem-backends
@@ -79,7 +95,7 @@ med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
     error.idx <- attr(draws, "error.idx")
     if (length(error.idx) > 0)
       draws <- draws[-error.idx, , drop=FALSE]
-    draws <- draws[, pt$free[path_rows(pt, paths)], drop=FALSE]
+    draws <- draws[, free_index(pt, paths), drop=FALSE]
   }
   draws_matrix(draws, "bootstrap")
 }

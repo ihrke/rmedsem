@@ -52,6 +52,16 @@ the comments of the editor of the Journal of Statistical Software.
   `med_test_montecarlo()` has a new argument `theta` for draws made
   beforehand.
 
+## Bug fixes
+
+* lavaan: in models with equality constraints (the same label on several
+  paths), the variance-covariance matrix of the paths was looked up by
+  label, so that the same parameter was used twice and the standard errors
+  of the delta method (and the Monte-Carlo draws) were wrong. The paths are
+  now looked up by their position among the free parameters.
+* lavaan: a fixed path X -> M, M -> Y or X -> Y gives a clear error instead
+  of "subscript out of bounds".
+
 ## New features
 
 * Backends are defined by extractor generics (`?"rmedsem-backends"`):
