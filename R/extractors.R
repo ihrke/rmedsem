@@ -169,7 +169,15 @@ standardize_columns <- function(tab){
 path_rows <- function(tab, paths){
   key <- function(l, r) paste(l, r, sep="\r")
   reg <- which(tab$op == "~")
-  idx <- reg[match(key(paths$lhs, paths$rhs), key(tab$lhs[reg], tab$rhs[reg]))]
+  tab.keys <- key(tab$lhs[reg], tab$rhs[reg])
+  path.keys <- key(paths$lhs, paths$rhs)
+  dup <- path.keys %in% tab.keys[duplicated(tab.keys)]
+  if (any(dup))
+    stop(sprintf(paste0("Regression path(s) %s appear more than once in the model ",
+                        "(e.g. in several groups), which rmedsem() does not support."),
+                 paste(sprintf("'%s ~ %s'", paths$lhs[dup], paths$rhs[dup]), collapse=", ")),
+         call.=FALSE)
+  idx <- reg[match(path.keys, tab.keys)]
   if (anyNA(idx))
     stop(sprintf("Regression path(s) %s not found in the model.",
                  paste(sprintf("'%s ~ %s'", paths$lhs[is.na(idx)], paths$rhs[is.na(idx)]),

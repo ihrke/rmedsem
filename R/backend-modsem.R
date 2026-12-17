@@ -17,6 +17,11 @@ modsem_table <- function(mod, standardized){
 med_check.modsem <- function(mod, ...){
   if (!requireNamespace("modsem", quietly = TRUE))
     stop("Package 'modsem' is required for this model. Please install it.", call.=FALSE)
+  tab <- modsem::parameter_estimates(mod)
+  if (!is.null(tab$group) && length(unique(tab$group)) > 1)
+    stop("Multi-group models are not supported by rmedsem().", call.=FALSE)
+  if (inherits(mod, "modsem_pi"))
+    check_lavaan_groups(modsem::extract_lavaan(mod))
   invisible(NULL)
 }
 

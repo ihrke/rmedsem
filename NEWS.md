@@ -59,6 +59,9 @@ the comments of the editor of the Journal of Statistical Software.
   label, so that the same parameter was used twice and the standard errors
   of the delta method (and the Monte-Carlo draws) were wrong. The paths are
   now looked up by their position among the free parameters.
+* modsem: multi-group and multilevel models are rejected; before, the
+  results of the first group were reported. Generally, a path that appears
+  more than once in a model's parameter table gives an error.
 * lavaan: a fixed path X -> M, M -> Y or X -> Y gives a clear error instead
   of "subscript out of bounds".
 

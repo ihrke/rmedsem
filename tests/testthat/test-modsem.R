@@ -138,3 +138,23 @@ test_that("modsem: product-indicator models work unstandardized", {
   expect_false(out$standardized)
   expect_equal(out$sobel[["coef"]], b("SelfEst", "OwnLook") * b("MentWell", "SelfEst"))
 })
+
+
+test_that("modsem: multi-group models are rejected", {
+  skip_on_cran()
+  skip_if_not_installed("modsem")
+  d <- rmedsem::mchoice
+  set.seed(1)
+  d$grp <- sample(c("g1", "g2"), nrow(d), TRUE)
+  for (method in c("dblcent", "lms")) {
+    est <- modsem::modsem(mchoice_simple, data = d, method = method, group = "grp")
+    expect_error(rmedsem(est, indep = "OwnLook", med = "SelfEst", dep = "MentWell"),
+                 "Multi-group models are not supported")
+  }
+})
+
+test_that("paths that match several rows are rejected", {
+  tab <- data.frame(lhs = c("y", "y"), op = "~", rhs = c("x", "x"))
+  expect_error(path_rows(tab, data.frame(lhs = "y", rhs = "x")),
+               "appear more than once")
+})
