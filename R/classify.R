@@ -49,12 +49,29 @@ bk_type <- function(res){
 }
 
 
+#' Whether the indirect effect is significant for a method
+#'
+#' Uses `res$significant` (the interval at level `1 - p.threshold` excludes
+#' zero, see `test_significant()`) if present, otherwise the p-value.
+#' @param res an `rmedsem` object
+#' @param method a method name
+#' @return a logical
+#' @noRd
+indirect_significant <- function(res, method){
+  if (!is.null(res$significant) && method %in% names(res$significant))
+    isTRUE(res$significant[[method]])
+  else
+    isTRUE(res[[method]][["pval"]] < res$med.data$sig_thresh)
+}
+
+
 #' Type of Mediation According to Zhao, Lynch & Chen
 #'
 #' The test of the indirect effect is based on the method returned by
-#' `zlc_method()`. A p-value is considered significant if it is strictly
-#' smaller than the threshold; a p-value equal to the threshold (or `NA`) is
-#' not significant.
+#' `zlc_method()`: it is significant if the interval of that method at level
+#' `1 - p.threshold` excludes zero (see `indirect_significant()`). The
+#' direct effect is significant if its p-value is strictly smaller than the
+#' threshold; a p-value equal to the threshold (or `NA`) is not significant.
 #' @param res an `rmedsem` object with element `med.data`
 #' @return one of `"indirect-only"`, `"direct-only"`, `"no-effect"`,
 #'   `"complementary"` or `"competitive"`
@@ -62,7 +79,7 @@ bk_type <- function(res){
 zlc_type <- function(res){
   d <- res$med.data
   sig <- function(p) isTRUE(p < d$sig_thresh)
-  ind.sig <- sig(res[[zlc_method(res)]][["pval"]])
+  ind.sig <- indirect_significant(res, zlc_method(res))
   dir.sig <- sig(d$pvals$doi)
   if (ind.sig && !dir.sig) "indirect-only"
   else if (!ind.sig && dir.sig) "direct-only"

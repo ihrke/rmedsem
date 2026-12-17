@@ -129,7 +129,7 @@ test_that("plssem: print, summary and accessors work", {
   out <- rmedsem(fit_pls_simple(), indep = "OwnLook", med = "SelfEst", dep = "MentWell")
   output <- capture.output(print(out))
   expect_true(any(grepl("Model estimated with package 'plssem'", output)))
-  expect_true(any(grepl("Based on p-value estimated using Bootstrap", output)))
+  expect_true(any(grepl("Test of the indirect effect: Bootstrap,", output)))
   s <- summary(out)
   expect_equal(s$zlc.method, "boot")
   expect_equal(nobs(out), nrow(rmedsem::mchoice))
@@ -188,7 +188,7 @@ test_that("plssem: MC-PLS with delta SEs uses a Monte-Carlo test", {
                        dep = "MentWell", mcreps = 0), "'mcreps'")
 
   output <- capture.output(print(out))
-  expect_true(any(grepl("Based on p-value estimated using Monte-Carlo", output)))
+  expect_true(any(grepl("Test of the indirect effect: Monte-Carlo,", output)))
   expect_lte(max(nchar(output)), 80)
 })
 

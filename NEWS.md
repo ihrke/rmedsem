@@ -34,6 +34,17 @@ the comments of the editor of the Journal of Statistical Software.
   a p-value of `NA` (before: 0).
 * `summary()` returns `p.threshold = NULL` if the type of mediation was not
   classified (e.g., for `blavaan`).
+* The Zhao, Lynch & Chen approach decides whether the indirect effect is
+  significant by whether the interval of its test at level `1 - p.threshold`
+  excludes zero. For the Monte-Carlo and bootstrap tests this is the
+  percentile interval; before, it was the p-value, which for these methods is
+  a normal approximation and could contradict the printed interval when the
+  distribution of a * b is skewed. Results with the Sobel and delta tests are
+  unchanged. The decisions are stored in the new element `significant`.
+* All Monte-Carlo results of one analysis (indirect, total and moderation
+  effects) are computed from the same Monte-Carlo draws.
+  `med_test_montecarlo()` has a new argument `theta` for draws made
+  beforehand.
 
 ## New features
 

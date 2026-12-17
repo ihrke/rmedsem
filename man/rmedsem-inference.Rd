@@ -13,7 +13,15 @@ med_test_sobel(effect, est, draws = NULL, level = 0.95, ...)
 
 med_test_delta(effect, est, draws = NULL, level = 0.95, ...)
 
-med_test_montecarlo(effect, est, draws = NULL, level = 0.95, R = 5000, ...)
+med_test_montecarlo(
+  effect,
+  est,
+  draws = NULL,
+  level = 0.95,
+  R = 5000,
+  theta = NULL,
+  ...
+)
 
 med_test_bootstrap(effect, est, draws, level = 0.95, ...)
 
@@ -33,6 +41,10 @@ path coefficients, see section 'User-defined methods'}
 \item{...}{further arguments (unused)}
 
 \item{R}{the number of Monte-Carlo samples}
+
+\item{theta}{\code{NULL} or a matrix of Monte-Carlo draws of the path
+coefficients, with one named column per element of \code{est$coef}; if
+given, \code{R} is ignored}
 
 \item{hdi}{a logical; if \code{TRUE}, a highest density interval (requires
 the \pkg{HDInterval} package), otherwise an equal-tailed interval}
@@ -64,7 +76,8 @@ path coefficients are drawn from a multivariate normal distribution
 with the estimates as mean and their variance-covariance matrix; the
 standard error is the standard deviation of the effect in these
 samples, and the interval is given by its quantiles (percentile
-interval).}
+interval). Draws made beforehand can be passed as \code{theta}, so that
+several effects are computed from the same draws.}
 \item{\code{med_test_bootstrap()}}{Nonparametric bootstrap: as the
 Monte-Carlo method, but based on the bootstrap draws of the model.}
 \item{\code{med_test_posterior()}}{Posterior summary based on the posterior
@@ -78,7 +91,13 @@ smaller of \code{pvpos} and \code{pvneg}.}
 For all frequentist methods, \code{coef} is the estimate of the effect, \code{zval}
 is \code{coef / se} and \code{pval} the two-sided p-value of \code{zval} under the
 standard normal distribution. The intervals of the Sobel and delta
-methods are normal-theory intervals.
+methods are normal-theory intervals. For the Monte-Carlo and bootstrap
+methods, \code{pval} is therefore a normal approximation, which can disagree
+with the percentile interval when the distribution of the effect is
+skewed (as for the product a * b). \code{\link[=rmedsem]{rmedsem()}} does not use \code{pval} to
+decide whether an effect is significant, but whether the interval at
+level \code{1 - p.threshold} excludes zero; for the Sobel and delta methods,
+both rules give the same decision.
 }
 \section{User-defined methods}{
 

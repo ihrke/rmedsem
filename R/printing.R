@@ -56,6 +56,12 @@ print_freq_table <- function(res, digits=3){
   dimnames(mat) <- list(c("Indirect effect", "Std. Err.", "z-value", "p-value", "CI"),
                         method_label(res$est.methods))
   print(mat, quote=FALSE, right=TRUE)
+  resampling <- intersect(res$est.methods, c("montc", "boot"))
+  if (length(resampling) > 0)
+    cat(strwrap(sprintf(paste("Note: for %s, the p-value is a normal approximation",
+                              "and the CI a percentile interval."),
+                        paste(method_label(resampling), collapse=" and ")), width=80),
+        sep="\n")
   cat("\n")
   invisible(NULL)
 }
@@ -174,7 +180,8 @@ print_zlc <- function(res, indent=3){
 
   zlc.lab <- method_label(zlc_method(res))
   cat("Zhao, Lynch & Chen's approach to testing mediation\n")
-  cat(sprintf("Based on p-value estimated using %s\n", zlc.lab))
+  cat(sprintf("Test of the indirect effect: %s, significant if its %s CI excludes 0\n",
+              zlc.lab, format_percent(1 - sig_threshold(res))))
 
   step1 <- sprintf("  STEP 1 - '%s' -> '%s' (X -> Y) with B=%5.3f and %s\n",
                    res$vars$indep, res$vars$dep, d$coefs$doi, format_step_p(d$pvals$doi))

@@ -115,7 +115,7 @@ test_that("inference selects the methods for the indirect effect", {
                  inference = c("sobel", "delta"))
   expect_equal(out$zlc.method, "delta")
   expect_null(out$mcreps)
-  expect_output(print(out), "Based on p-value estimated using Delta")
+  expect_output(print(out), "Test of the indirect effect: Delta,")
 })
 
 test_that("invalid inference arguments give informative errors", {
@@ -157,7 +157,7 @@ test_that("a user-defined test function can be used", {
                tolerance = 0.01)
 
   output <- capture.output(print(out))
-  expect_true(any(grepl("Based on p-value estimated using qb", output)))
+  expect_true(any(grepl("Test of the indirect effect: qb,", output)))
   expect_equal(coef(out)[["indirect"]], out$qb[["coef"]])
   expect_equal(summary(out)$effects$method[1:3], c("sobel", "delta", "qb"))
   expect_s3_class(plot(out), "ggplot")
@@ -195,4 +195,91 @@ test_that("lavaan: bootstrap fits use the bootstrap test", {
   outmc <- rmedsem(mod, indep = "math", med = "read", dep = "science",
                    inference = c("sobel", "delta", "montc"))
   expect_equal(outmc$zlc.method, "montc")
+})
+
+
+# --- significance decision: interval at level 1 - p.threshold ---
+
+# a skewed product distribution: the normal-approximation p-value of the
+# resampling methods is > 0.05, but the percentile interval excludes zero
+skewed_fit <- function(...) {
+  set.seed(2)
+  x <- rnorm(100)
+  m <- 0.28 * x + rnorm(100)
+  y <- 0.28 * m + 0.10 * x + rnorm(100)
+  lavaan::sem("m ~ x; y ~ m + x", data = data.frame(x, m, y), ...)
+}
+
+test_that("ZLC uses the percentile interval of Monte-Carlo, not the normal p-value", {
+  set.seed(1)
+  out <- rmedsem(skewed_fit(), "x", "m", "y", mcreps = 20000)
+  expect_gt(out$montc[["pval"]], 0.05)
+  expect_gt(out$montc[["lower"]], 0)
+  expect_true(out$significant[["montc"]])
+  expect_identical(out$classification$zlc, "indirect-only")
+  # Sobel and delta: the decision is the same as p < p.threshold
+  for (m in c("sobel", "delta"))
+    expect_identical(out$significant[[m]], out[[m]][["pval"]] < 0.05)
+})
+
+test_that("ZLC uses the percentile interval of the bootstrap", {
+  skip_on_cran()
+  fit <- skewed_fit(se = "bootstrap", bootstrap = 500, iseed = 1)
+  out <- rmedsem(fit, "x", "m", "y")
+  expect_gt(out$boot[["pval"]], 0.05)
+  expect_gt(out$boot[["lower"]], 0)
+  expect_true(out$significant[["boot"]])
+  expect_identical(out$classification$zlc, "indirect-only")
+})
+
+test_that("the decision uses the level 1 - p.threshold, not ci.two.tailed", {
+  set.seed(1)
+  out <- rmedsem(skewed_fit(), "x", "m", "y", mcreps = 20000,
+                 p.threshold = 0.01, ci.two.tailed = 0.9)
+  # 90% interval excludes 0, but the 99% interval does not
+  expect_gt(out$montc[["lower"]], 0)
+  expect_false(out$significant[["montc"]])
+  expect_identical(out$classification$zlc, "no-effect")
+})
+
+test_that("the decision agrees with the printed interval", {
+  set.seed(1)
+  out <- rmedsem(skewed_fit(), "x", "m", "y")
+  for (m in out$est.methods)
+    expect_identical(out$significant[[m]],
+                     out[[m]][["lower"]] > 0 || out[[m]][["upper"]] < 0)
+})
+
+test_that("user-defined methods are decided by their interval", {
+  never <- function(effect, est, draws, level, ...)
+    c(coef = 1, se = 1, pval = 0.001, lower = -1, upper = 1)
+  out <- rmedsem(skewed_fit(), "x", "m", "y", approach = "zlc",
+                 inference = list("sobel", never = never))
+  expect_false(out$significant[["never"]])
+  expect_identical(out$classification$zlc, "no-effect")
+})
+
+
+# --- Monte-Carlo draws are shared by all effects of one analysis ---
+
+test_that("all Monte-Carlo results of one analysis use the same draws", {
+  fit <- skewed_fit()
+  set.seed(5)
+  out <- rmedsem(fit, "x", "m", "y", mcreps = 2000)
+  est <- path_estimates(fit, mediation_paths(med_structure(fit), "x", "m", "y", NULL),
+                        TRUE)
+  set.seed(5)
+  theta <- montecarlo_draws(est, 2000)
+  eff <- med_effects()
+  expect_equal(out$montc, med_test_montecarlo(eff$indirect, est, level = 0.95,
+                                              theta = theta))
+  expect_equal(out$total.effect,
+               med_test_montecarlo(eff$total, est, level = 0.95,
+                                   theta = theta)[c("coef", "se", "lower", "upper")])
+})
+
+test_that("med_test_montecarlo() checks theta", {
+  est <- list(coef = c(a = 0.5, b = 0.4), vcov = diag(2) * 0.01)
+  expect_error(med_test_montecarlo(med_effects()$indirect, est, theta = 1:3),
+               "'theta' must be a matrix")
 })

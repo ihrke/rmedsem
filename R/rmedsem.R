@@ -43,9 +43,14 @@ utils::globalVariables(c(
 #' @param approach approach(es) to determine the type of mediation: `"bk"`
 #'   (Baron and Kenny), `"zlc"` (Zhao, Lynch & Chen), or both (default).
 #'   Ignored for posterior summaries (`blavaan`).
-#' @param p.threshold a number between 0 and 1, the p-value threshold for
-#'   significance (default 0.05). A p-value equal to the threshold counts as
-#'   not significant.
+#' @param p.threshold a number between 0 and 1, the significance threshold
+#'   (default 0.05). A path is significant if its p-value is smaller than the
+#'   threshold (a p-value equal to the threshold counts as not significant).
+#'   The indirect effect is significant if the interval of the test at level
+#'   `1 - p.threshold` excludes zero: for the Sobel and delta methods this is
+#'   the same as p < `p.threshold`, for the Monte-Carlo and bootstrap methods
+#'   it uses the percentile interval (their p-values are normal
+#'   approximations).
 #' @param effect.size character vector with the effect sizes to compute; one
 #'   or more of `"RIT"` (ratio of indirect to total effect), `"RID"` (ratio
 #'   of indirect to direct effect) and `"upsilon"` (Lachowicz et al., 2018);
@@ -94,6 +99,10 @@ utils::globalVariables(c(
 #'   \item{`zlc.method`}{the method used for the Zhao, Lynch & Chen approach
 #'     and for the total and moderation effects: the last entry of
 #'     `est.methods` other than `"sobel"` and `"delta"`.}
+#'   \item{`significant`}{named logical vector, one element per entry in
+#'     `est.methods`: whether the interval of the method at level
+#'     `1 - p.threshold` excludes zero (see `p.threshold`); `NULL` for
+#'     posterior summaries.}
 #'   \item{`direct.effect`}{named numeric vector with elements `coef`, `se`,
 #'     `pval`, `lower` and `upper`: the estimate of c with its
 #'     normal-theory interval, or its posterior summary.}
@@ -310,6 +319,11 @@ rmedsem <- function(mod, indep, med, dep,
   effects <- med_effects()
   indirect <- lapply(stats::setNames(names(methods), names(methods)),
                      \(m) test(m, effects$indirect))
+  # significance of the indirect effect: the interval at level
+  # 1 - p.threshold excludes zero
+  significant <- if (!bayes)
+    vapply(names(methods), \(m) test_significant(methods[[m]], m, effects$indirect,
+                                                  est, draws, p.threshold), logical(1))
   if (bayes) {
     direct <- test(zlc.method, effects$direct)[c("coef", "se", "pval", "lower", "upper")]
   } else {
@@ -323,6 +337,7 @@ rmedsem <- function(mod, indep, med, dep,
               ci.type=if (bayes && hdi) "HDI" else "CI",
               vars=list(med=med, indep=indep, dep=dep),
               est.methods=names(methods), zlc.method=zlc.method,
+              significant=significant,
               direct.effect=direct, total.effect=total)
   res <- c(res, indirect)
   res$med.approach <- approach

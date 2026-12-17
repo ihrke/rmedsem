@@ -42,14 +42,14 @@ test_that("print works for results with unknown methods", {
   expect_true(any(grepl("Model estimated with package 'fakepkg'", output)))
   # unknown method is labelled by its name and used for ZLC by default
   expect_true(any(grepl("perm", output[grepl("Sobel", output)])))
-  expect_true(any(grepl("Based on p-value estimated using perm", output)))
+  expect_true(any(grepl("Test of the indirect effect: perm,", output)))
 })
 
 test_that("zlc.method selects the method used for ZLC", {
   out <- fake_rmedsem()
   out$zlc.method <- "sobel"
   output <- capture.output(print(out))
-  expect_true(any(grepl("Based on p-value estimated using Sobel", output)))
+  expect_true(any(grepl("Test of the indirect effect: Sobel,", output)))
 })
 
 test_that("built-in frequentist backends store zlc.method", {

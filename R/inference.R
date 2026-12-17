@@ -20,7 +20,8 @@
 #'     with the estimates as mean and their variance-covariance matrix; the
 #'     standard error is the standard deviation of the effect in these
 #'     samples, and the interval is given by its quantiles (percentile
-#'     interval).}
+#'     interval). Draws made beforehand can be passed as `theta`, so that
+#'     several effects are computed from the same draws.}
 #'   \item{`med_test_bootstrap()`}{Nonparametric bootstrap: as the
 #'     Monte-Carlo method, but based on the bootstrap draws of the model.}
 #'   \item{`med_test_posterior()`}{Posterior summary based on the posterior
@@ -34,7 +35,13 @@
 #' For all frequentist methods, `coef` is the estimate of the effect, `zval`
 #' is `coef / se` and `pval` the two-sided p-value of `zval` under the
 #' standard normal distribution. The intervals of the Sobel and delta
-#' methods are normal-theory intervals.
+#' methods are normal-theory intervals. For the Monte-Carlo and bootstrap
+#' methods, `pval` is therefore a normal approximation, which can disagree
+#' with the percentile interval when the distribution of the effect is
+#' skewed (as for the product a * b). [rmedsem()] does not use `pval` to
+#' decide whether an effect is significant, but whether the interval at
+#' level `1 - p.threshold` excludes zero; for the Sobel and delta methods,
+#' both rules give the same decision.
 #'
 #' @section User-defined methods:
 #' A test function receives
@@ -64,6 +71,9 @@
 #'   path coefficients, see section 'User-defined methods'
 #' @param level the level of the interval, a number between 0 and 1
 #' @param R the number of Monte-Carlo samples
+#' @param theta `NULL` or a matrix of Monte-Carlo draws of the path
+#'   coefficients, with one named column per element of `est$coef`; if
+#'   given, `R` is ignored
 #' @param hdi a logical; if `TRUE`, a highest density interval (requires
 #'   the \pkg{HDInterval} package), otherwise an equal-tailed interval
 #' @param ... further arguments (unused)
@@ -146,11 +156,27 @@ med_test_delta <- function(effect, est, draws = NULL, level = 0.95, ...){
 
 #' @rdname rmedsem-inference
 #' @export
-med_test_montecarlo <- function(effect, est, draws = NULL, level = 0.95, R = 5000, ...){
+med_test_montecarlo <- function(effect, est, draws = NULL, level = 0.95, R = 5000,
+                                theta = NULL, ...){
+  if (is.null(theta)) {
+    theta <- montecarlo_draws(est, R)
+  } else if (!is.matrix(theta) || !all(names(est$coef) %in% colnames(theta))) {
+    stop("'theta' must be a matrix with one named column per path coefficient.",
+         call.=FALSE)
+  }
+  sample_test(effect$fun(est$coef), effect$fun(theta), level)
+}
+
+#' Monte-Carlo draws of the path coefficients
+#' @param est estimates (list with `coef` and `vcov`)
+#' @param R number of draws
+#' @return matrix with `R` rows and one named column per coefficient
+#' @noRd
+montecarlo_draws <- function(est, R){
   check_count(R, "R", min=2)
-  samples <- mvtnorm::rmvnorm(n=R, mean=est$coef, sigma=est$vcov)
-  colnames(samples) <- names(est$coef)
-  sample_test(effect$fun(est$coef), effect$fun(samples), level)
+  theta <- mvtnorm::rmvnorm(n=R, mean=est$coef, sigma=est$vcov)
+  colnames(theta) <- names(est$coef)
+  theta
 }
 
 #' @rdname rmedsem-inference
@@ -263,8 +289,19 @@ builtin_test <- function(method, mcreps, hdi){
   switch(method,
     sobel=med_test_sobel,
     delta=med_test_delta,
-    montc=function(effect, est, draws, level)
-      med_test_montecarlo(effect, est, draws, level, R=mcreps),
+    montc=local({
+      # one set of draws per analysis, reused for all effects (and levels)
+      theta <- NULL
+      key <- NULL
+      function(effect, est, draws, level){
+        k <- list(est$coef, est$vcov)
+        if (is.null(theta) || !identical(k, key)) {
+          theta <<- montecarlo_draws(est, mcreps)
+          key <<- k
+        }
+        med_test_montecarlo(effect, est, draws, level, theta=theta)
+      }
+    }),
     boot=med_test_bootstrap,
     bayes=function(effect, est, draws, level)
       med_test_posterior(effect, est, draws, level, hdi=hdi))
@@ -287,4 +324,27 @@ run_test <- function(test, name, effect, est, draws, level){
   if (!"zval" %in% names(r))
     r <- c(r[c("coef", "se")], zval=NA_real_, r[setdiff(names(r), c("coef", "se"))])
   r
+}
+
+
+#' Whether a test finds an effect significant
+#'
+#' An effect is significant if the interval of the method at level
+#' `1 - p.threshold` excludes zero. For the Sobel and delta methods this is
+#' the same as `pval < p.threshold`; for the Monte-Carlo and bootstrap
+#' methods it uses the percentile interval, not the normal-approximation
+#' p-value.
+#' @param test a test function
+#' @param name the name of the method
+#' @param effect,est,draws passed to `test`
+#' @param p.threshold the significance threshold
+#' @return `TRUE`, `FALSE` or `NA` (interval not available)
+#' @noRd
+test_significant <- function(test, name, effect, est, draws, p.threshold){
+  r <- run_test(test, name, effect, est, draws, 1 - p.threshold)
+  lower <- r[["lower"]]
+  upper <- r[["upper"]]
+  if (is.na(lower) || is.na(upper))
+    return(NA)
+  lower > 0 || upper < 0
 }

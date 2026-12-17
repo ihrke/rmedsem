@@ -40,9 +40,14 @@ can be an interaction term such as \code{"W:X"} (mediated moderation).}
 (Baron and Kenny), \code{"zlc"} (Zhao, Lynch & Chen), or both (default).
 Ignored for posterior summaries (\code{blavaan}).}
 
-\item{p.threshold}{a number between 0 and 1, the p-value threshold for
-significance (default 0.05). A p-value equal to the threshold counts as
-not significant.}
+\item{p.threshold}{a number between 0 and 1, the significance threshold
+(default 0.05). A path is significant if its p-value is smaller than the
+threshold (a p-value equal to the threshold counts as not significant).
+The indirect effect is significant if the interval of the test at level
+\code{1 - p.threshold} excludes zero: for the Sobel and delta methods this is
+the same as p < \code{p.threshold}, for the Monte-Carlo and bootstrap methods
+it uses the percentile interval (their p-values are normal
+approximations).}
 
 \item{effect.size}{character vector with the effect sizes to compute; one
 or more of \code{"RIT"} (ratio of indirect to total effect), \code{"RID"} (ratio
@@ -100,6 +105,10 @@ for \code{"bayes"}).}
 \item{\code{zlc.method}}{the method used for the Zhao, Lynch & Chen approach
 and for the total and moderation effects: the last entry of
 \code{est.methods} other than \code{"sobel"} and \code{"delta"}.}
+\item{\code{significant}}{named logical vector, one element per entry in
+\code{est.methods}: whether the interval of the method at level
+\code{1 - p.threshold} excludes zero (see \code{p.threshold}); \code{NULL} for
+posterior summaries.}
 \item{\code{direct.effect}}{named numeric vector with elements \code{coef}, \code{se},
 \code{pval}, \code{lower} and \code{upper}: the estimate of c with its
 normal-theory interval, or its posterior summary.}

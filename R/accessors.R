@@ -314,14 +314,14 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
                   switch(x$mediation$bk, none="no mediation",
                          complete="complete mediation", partial="partial mediation")))
     if (!is.null(x$mediation$zlc))
-      cat(sprintf("  Zhao, Lynch & Chen: %s\n                      (based on %s test)\n",
+      cat(sprintf("  Zhao, Lynch & Chen: %s\n                      (indirect effect: %s CI of %s excludes 0)\n",
                   switch(x$mediation$zlc,
                          "indirect-only"="indirect-only mediation (full mediation)",
                          "direct-only"="direct-only nonmediation (no mediation)",
                          "no-effect"="no-effect nonmediation (no mediation)",
                          complementary="complementary mediation (partial mediation)",
                          competitive="competitive mediation (partial mediation)"),
-                  method_label(x$zlc.method)))
+                  format_percent(1 - x$p.threshold), method_label(x$zlc.method)))
   }
 
   if (length(x$effect.size) > 0) {
