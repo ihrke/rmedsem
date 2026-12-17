@@ -37,6 +37,14 @@ expect_close <- function(new, ref, tol, label) {
   }
 }
 
+# results that were wrong in 1.1.1 and are tested elsewhere
+changed <- list(
+  # standardized LMS models: the delta and Monte-Carlo tests used the
+  # correlations of the unstandardized estimates (test-modsem.R)
+  modsem_simple = c("delta", "montc"),
+  modsem_modmed = c("delta", "montc")
+)
+
 # tolerance for deterministic quantities, by case
 backend_tol <- list(
   lavaan_std = 1e-8, lavaan_unstd = 1e-8, lavaan_latent = 1e-8,
@@ -73,7 +81,7 @@ for (name in names(regression_cases)) {
     expect_equal(new$nobs, ref$nobs)
 
     tol <- backend_tol[[name]]
-    for (el in setdiff(ref$est.methods, stochastic[[name]]))
+    for (el in setdiff(ref$est.methods, c(stochastic[[name]], changed[[name]])))
       expect_close(new[[el]], ref[[el]], tol, el)
     expect_close(new$direct.effect, ref$direct.effect, tol, "direct.effect")
     expect_close(new$effect.size, ref$effect.size, tol, "effect.size")
@@ -86,7 +94,7 @@ for (name in names(regression_cases)) {
     # the Monte-Carlo mean used by lavaan and modsem in 1.1.1
     total_tol <- if ("total.effect" %in% stochastic[[name]]) max(0.05, tol) else tol
     expect_close(new$total.effect, ref$total.effect, total_tol, "total.effect")
-    for (el in intersect(ref$est.methods, stochastic[[name]]))
+    for (el in setdiff(intersect(ref$est.methods, stochastic[[name]]), changed[[name]]))
       expect_close(new[[el]], ref[[el]], max(0.05, tol), el)
 
     if (isTRUE(ref$moderation$has.moderator)) {

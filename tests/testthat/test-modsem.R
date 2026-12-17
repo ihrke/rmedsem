@@ -158,3 +158,52 @@ test_that("paths that match several rows are rejected", {
   expect_error(path_rows(tab, data.frame(lhs = "y", rhs = "x")),
                "appear more than once")
 })
+
+
+# --- variance-covariance matrix of the (standardized) paths ---
+
+test_that("modsem product-indicator models give the results of the lavaan model", {
+  skip_on_cran()
+  skip_if_not_installed("modsem")
+  est <- modsem::modsem(mchoice_simple, data = rmedsem::mchoice, method = "dblcent")
+  for (std in c(TRUE, FALSE)) {
+    a <- rmedsem(est, "OwnLook", "SelfEst", "MentWell", standardized = std,
+                 inference = c("sobel", "delta"))
+    b <- rmedsem(modsem::extract_lavaan(est), "OwnLook", "SelfEst", "MentWell",
+                 standardized = std, inference = c("sobel", "delta"))
+    for (m in c("sobel", "delta"))
+      expect_equal(a[[m]], b[[m]], tolerance = 1e-10)
+    expect_equal(a$total.effect, b$total.effect, tolerance = 1e-10)
+  }
+})
+
+test_that("modsem LMS: the standardized delta SE uses the joint covariances", {
+  skip_on_cran()
+  skip_if_not_installed("modsem")
+  est <- modsem::modsem(mchoice_simple, data = rmedsem::mchoice, method = "lms")
+  out <- rmedsem(est, "OwnLook", "SelfEst", "MentWell", inference = c("sobel", "delta"))
+  # independent: covariance of the standardized estimates by modsem's
+  # Monte-Carlo standardization (no delta method)
+  set.seed(1)
+  mc <- modsem:::standardizedSolutionCOEFS(est, monte.carlo = TRUE, mc.reps = 20000)
+  nm <- c("SelfEst~OwnLook", "MentWell~SelfEst")
+  a <- out$med.data$coefs$moi
+  b <- out$med.data$coefs$dom
+  g <- c(b, a)
+  expect_equal(out$delta[["se"]], sqrt(drop(g %*% mc$vcov[nm, nm] %*% g)), tolerance = 0.03)
+})
+
+test_that("modsem LMS: equal labels are rejected for standardized estimates only", {
+  skip_on_cran()
+  skip_if_not_installed("modsem")
+  m <- paste(mchoice_measurement, "SelfEst ~ a*OwnLook\n MentWell ~ OwnLook + a*SelfEst")
+  est <- modsem::modsem(m, data = rmedsem::mchoice, method = "lms")
+  expect_error(rmedsem(est, "OwnLook", "SelfEst", "MentWell"), "same label")
+  # (Upsilon needs standardized estimates)
+  out <- rmedsem(est, "OwnLook", "SelfEst", "MentWell", standardized = FALSE,
+                 inference = c("sobel", "delta"), effect.size = c("RIT", "RID"))
+  # unstandardized: the two paths are one parameter, var(a) = cov(a, a)
+  V <- modsem::modsem_vcov(est, type = "all")
+  a <- out$med.data$coefs$moi
+  expect_equal(out$delta[["se"]], sqrt(4 * a^2 * V["a", "a"]), tolerance = 1e-8)
+})

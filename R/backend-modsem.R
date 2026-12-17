@@ -38,15 +38,30 @@ med_structure.modsem <- function(mod, ...){
 #' @rdname rmedsem-backends
 #' @export
 med_estimates.modsem <- function(mod, paths, standardized = TRUE, ...){
-  tab <- modsem_table(mod, standardized)
+  # product-indicator methods: the model is a lavaan model, whose
+  # (standardized) estimates and variance-covariance matrix are those of modsem
+  if (inherits(mod, "modsem_pi"))
+    return(med_estimates.lavaan(modsem::extract_lavaan(mod), paths, standardized))
+  if (!inherits(mod, "modsem_da"))
+    stop(sprintf("modsem models of class '%s' are not supported by rmedsem().",
+                 class(mod)[1]), call.=FALSE)
+  # LMS and QML: standardize_model() gives the standardized estimates and their
+  # joint variance-covariance matrix (delta method)
+  fit <- if (standardized) modsem::standardize_model(mod) else mod
+  tab <- standardize_columns(modsem::parameter_estimates(fit))
   rows <- path_rows(tab, paths)
+  # rows of the vcov are named by the label of a parameter, or lhs~rhs
   names <- mapply(\(l, r) vcov_name(tab, l, r), paths$lhs, paths$rhs)
-  V <- get_sub_squaremat(modsem::modsem_vcov(mod), names)
-  # modsem only provides the vcov of the unstandardized estimates; keep the
-  # correlations and rescale to the standardized standard errors
-  if (standardized)
-    V <- rescale_vcov(V, rescaled_variances=tab$se[rows]^2)
-  estimates_list(tab, rows, V, standardized)
+  if (standardized && anyDuplicated(names))
+    stop(paste0("Paths with the same label (equality constraints) are not supported for ",
+                "standardized estimates of LMS and QML models; use standardized = FALSE."),
+         call.=FALSE)
+  V <- modsem::modsem_vcov(fit, type="all")
+  if (!all(names %in% rownames(V)))
+    stop(sprintf("The variance-covariance matrix of the modsem model has no entries for %s.",
+                 paste(sprintf("'%s'", setdiff(names, rownames(V))), collapse=", ")),
+         call.=FALSE)
+  estimates_list(tab, rows, V[names, names, drop=FALSE], standardized)
 }
 
 #' @rdname rmedsem-backends

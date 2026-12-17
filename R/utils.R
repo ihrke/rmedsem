@@ -180,48 +180,6 @@ get_correct_intterm <- function(x, parTable, error=TRUE, return_err=NULL) {
 }
 
 
-#' Submatrix of a square matrix, with zero rows/columns for missing names
-#' @noRd
-get_sub_squaremat <- function(M, names) {
-    missing_names <-  setdiff(names, colnames(M))
-    matching_names <- intersect(names, colnames(M))
-
-    M <- M[matching_names, matching_names, drop=FALSE]
-    k <- length(missing_names)
-    m <- ncol(M)
-
-    KK <- matrix(0, nrow=k, ncol=k, dimnames=list(missing_names, missing_names))
-    KM <- matrix(0, nrow=k, ncol=m, dimnames=list(missing_names, colnames(M)))
-    MK <- t(KM)
-
-    Z <- cbind(rbind(M, KM),
-               rbind(MK, KK))
-
-    Z[names, names, drop=FALSE] # sort values by names
-}
-
-
-#' Rescale a variance-covariance matrix to new variances
-#'
-#' Keeps the correlations; rows with a new variance of zero are left
-#' unchanged.
-#' @noRd
-rescale_vcov <- function(vcov, rescaled_variances) {
-  is_zero <- rescaled_variances == 0
-  S <- vcov[!is_zero, !is_zero, drop=FALSE]
-  k <- nrow(S)
-
-  D_old_inv <- diag(1 / sqrt(diag(S)), nrow=k)
-  D_new <- diag(sqrt(rescaled_variances[!is_zero]), nrow=k)
-
-  R <- D_old_inv %*% S %*% D_old_inv
-  Z <- D_new %*% R %*% D_new
-
-  V <- vcov
-  V[!is_zero, !is_zero] <- Z
-
-  V
-}
 
 
 #' Directed paths from X to Y other than X -> Y and X -> M -> Y
