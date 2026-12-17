@@ -66,8 +66,8 @@ the comments of the editor of the Journal of Statistical Software.
   joint one. Before, the covariance matrix of the unstandardized estimates
   was rescaled to the standardized standard errors, which kept the
   correlations of the unstandardized estimates; this changed the standard
-  errors of the delta and Monte-Carlo tests (for the example in
-  `?rmedsem`, the correlation of the standardized a and b paths is 0.16,
+  errors of the delta and Monte-Carlo tests (for an LMS model of
+  the `mchoice` data with an interaction, the correlation of the standardized a and b paths is 0.16,
   not 0.003). Product-indicator models (e.g. `method = "dblcent"`) now use
   the standardized estimates and variance-covariance matrix of the
   underlying lavaan model, LMS and QML models those of
