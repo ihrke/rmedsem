@@ -61,6 +61,15 @@ the comments of the editor of the Journal of Statistical Software.
   its caption for effects with opposite signs). It no longer requires the
   effect sizes RIT and RID; the caption reports RIT only where it can be
   interpreted.
+* Bayesian models are recognized by their posterior draws, not by the name
+  of the inference method: the frequentist tests (`"sobel"`, `"delta"`,
+  `"montc"`, `"boot"`) give an error for them (before, they were computed
+  from posterior summaries and used for the Baron & Kenny and Zhao, Lynch &
+  Chen classifications), and no classification is done also with
+  user-defined methods. The new element `posterior` of the result is `TRUE`
+  for Bayesian models. RID is interpreted for Bayesian models if the
+  credible interval of the direct effect excludes zero (before: if the
+  posterior probability of the opposite sign was below `p.threshold`).
 * All Monte-Carlo results of one analysis (indirect, total and moderation
   effects) are computed from the same Monte-Carlo draws.
   `med_test_montecarlo()` has a new argument `theta` for draws made

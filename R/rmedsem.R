@@ -74,7 +74,9 @@ utils::globalVariables(c(
 #'   `list("sobel", "delta", qb = my_test)`. The default is
 #'   `c("sobel", "delta", "boot")` if the model provides bootstrap draws,
 #'   `"bayes"` if it provides posterior draws, and
-#'   `c("sobel", "delta", "montc")` otherwise.
+#'   `c("sobel", "delta", "montc")` otherwise. For models with posterior
+#'   draws (Bayesian models), the frequentist methods cannot be used, and
+#'   the type of mediation is not classified.
 #' @param hdi a logical. If `FALSE` (default), posterior summaries use
 #'   equal-tailed credible intervals; if `TRUE`, highest density intervals
 #'   (requires the \pkg{HDInterval} package). Applies to the indirect, direct
@@ -103,6 +105,8 @@ utils::globalVariables(c(
 #'     other than X -> Y and X -> M -> Y (e.g. through a second mediator).
 #'     If there are any, `total.effect` is a * b + c for the mediator M
 #'     only, not the total effect of X on Y, and RIT is not interpreted.}
+#'   \item{`posterior`}{logical, whether the model provides posterior draws
+#'     (Bayesian model).}
 #'   \item{`significant`}{named logical vector, one element per entry in
 #'     `est.methods`: whether the interval of the method at level
 #'     `1 - p.threshold` excludes zero (see `p.threshold`); `NULL` for
@@ -314,8 +318,14 @@ rmedsem <- function(mod, indep, med, dep,
 
   # inference methods
   methods <- resolve_inference(inference, draws, mcreps, hdi)
-  bayes <- "bayes" %in% names(methods)
-  if (bayes && length(methods) > 1)
+  # Bayesian analysis: decided by the draws of the model, not the method names
+  bayes <- identical(attr(draws, "type"), "posterior")
+  frequentist <- intersect(names(methods), c("sobel", "delta", "montc", "boot"))
+  if (bayes && length(frequentist) > 0)
+    stop(sprintf(paste0("The model has posterior draws (Bayesian model): the frequentist ",
+                        "test(s) %s cannot be used. Use inference = 'bayes' (default)."),
+                 paste(sprintf("'%s'", frequentist), collapse=", ")), call.=FALSE)
+  if ("bayes" %in% names(methods) && length(methods) > 1)
     stop("The posterior summary ('bayes') cannot be combined with other methods.",
          call.=FALSE)
   if (bayes)
@@ -347,6 +357,7 @@ rmedsem <- function(mod, indep, med, dep,
   res <- list(package=struct$package, standardized=est$standardized,
               nobs=med_nobs(mod), ci.level=level,
               ci.type=if (bayes && hdi) "HDI" else "CI",
+              posterior=bayes,
               vars=list(med=med, indep=indep, dep=dep),
               est.methods=names(methods), zlc.method=zlc.method,
               significant=significant,

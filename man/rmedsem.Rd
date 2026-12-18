@@ -77,7 +77,9 @@ built-in methods and named user-defined test functions, e.g.
 \code{list("sobel", "delta", qb = my_test)}. The default is
 \code{c("sobel", "delta", "boot")} if the model provides bootstrap draws,
 \code{"bayes"} if it provides posterior draws, and
-\code{c("sobel", "delta", "montc")} otherwise.}
+\code{c("sobel", "delta", "montc")} otherwise. For models with posterior
+draws (Bayesian models), the frequentist methods cannot be used, and
+the type of mediation is not classified.}
 
 \item{hdi}{a logical. If \code{FALSE} (default), posterior summaries use
 equal-tailed credible intervals; if \code{TRUE}, highest density intervals
@@ -109,6 +111,8 @@ and for the total and moderation effects: the last entry of
 other than X -> Y and X -> M -> Y (e.g. through a second mediator).
 If there are any, \code{total.effect} is a * b + c for the mediator M
 only, not the total effect of X on Y, and RIT is not interpreted.}
+\item{\code{posterior}}{logical, whether the model provides posterior draws
+(Bayesian model).}
 \item{\code{significant}}{named logical vector, one element per entry in
 \code{est.methods}: whether the interval of the method at level
 \code{1 - p.threshold} excludes zero (see \code{p.threshold}); \code{NULL} for

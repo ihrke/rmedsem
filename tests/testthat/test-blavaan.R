@@ -164,3 +164,41 @@ test_that("blavaan: table has no z-value row and readable evidence ratios", {
   er <- trimws(sub("^ER\\+", "", output[startsWith(output, "ER+")]))
   expect_false(grepl("\\.000$", er))
 })
+
+
+test_that("blavaan: frequentist tests are rejected for posterior draws", {
+  skip_on_cran()
+  skip_if_not_installed("blavaan")
+  mod <- setup_blavaan()
+  expect_error(rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65",
+                       inference = c("sobel", "delta")),
+               "frequentist test\\(s\\) 'sobel', 'delta' cannot be used")
+})
+
+test_that("blavaan: user-defined posterior methods are not classified", {
+  skip_on_cran()
+  skip_if_not_installed("blavaan")
+  mod <- setup_blavaan()
+  post <- function(effect, est, draws, level, ...)
+    med_test_posterior(effect, est, draws, level)
+  out <- rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65",
+                 inference = list(post = post))
+  expect_true(out$posterior)
+  expect_null(out$classification$bk)
+  expect_null(out$classification$zlc)
+})
+
+test_that("blavaan: RID uses the credible interval of the direct effect", {
+  skip_on_cran()
+  skip_if_not_installed("blavaan")
+  out <- rmedsem(setup_blavaan(), indep = "ind60", med = "dem60", dep = "dem65",
+                 effect.size = c("RIT", "RID"))
+  d <- out$direct.effect
+  excludes <- d[["lower"]] > 0 || d[["upper"]] < 0
+  expect_identical(is.null(effect_size_problem(out, "RID")), excludes)
+  # an interval that includes 0 (whatever the posterior tail probability)
+  out$direct.effect[c("lower", "upper", "pval")] <- c(-0.1, 0.3, 0.001)
+  expect_match(effect_size_problem(out, "RID"), "95% CI of the direct effect .* includes 0")
+  out$direct.effect[c("lower", "upper", "pval")] <- c(0.1, 0.3, 0.2)
+  expect_null(effect_size_problem(out, "RID"))
+})

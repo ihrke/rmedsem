@@ -255,6 +255,14 @@ effect_size_problem <- function(res, which){
   } else if (which == "RID") {
     if (is.na(es$RID$es))
       return("the direct effect is zero")
+    if (is_bayes(res)) {
+      # Bayesian models: the credible interval of the direct effect
+      d <- res$direct.effect
+      if (!isTRUE(d[["lower"]] > 0 || d[["upper"]] < 0))
+        return(sprintf("the %s %s of the direct effect %5.3f includes 0",
+                       format_percent(res$ci.level), ci_type(res), es$RID$dir_eff))
+      return(NULL)
+    }
     pval <- res$direct.effect[["pval"]]
     if (!isTRUE(pval < sig_threshold(res)))
       return(sprintf("direct effect %5.3f is not significant (p = %5.3f)",
@@ -369,7 +377,7 @@ print_moderation <- function(res, ci_moderation=FALSE){
 #' @return logical
 #' @noRd
 is_bayes <- function(res)
-  "bayes" %in% res$est.methods
+  isTRUE(res$posterior) || "bayes" %in% res$est.methods
 
 
 #' @rdname rmedsem-methods
