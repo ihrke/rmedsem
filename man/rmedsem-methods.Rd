@@ -37,7 +37,9 @@
 
 \item{method}{estimation method for the indirect effect, one of
 \code{object$est.methods} (e.g., \code{"sobel"}, \code{"delta"}, \code{"montc"}, \code{"boot"} or
-\code{"bayes"}); see section 'Extracting results' for the default}
+\code{"bayes"}); the long names \code{"montecarlo"}, \code{"bootstrap"} and
+\code{"posterior"} are accepted, too. See section 'Extracting results' for
+the default}
 
 \item{parm}{character vector; a subset of the names of \code{coef(object)},
 e.g. \code{c("indirect", "direct", "total")}}

@@ -238,3 +238,41 @@ test_that("mock backend: invalid covariance matrices and draws give an error", {
   expect_error(run(matrix(0.5, 1, 3)), "no usable bootstrap draws")
   expect_error(run(matrix(c(0.4, Inf), 4, 3)), "no usable bootstrap draws")
 })
+
+test_that("mock backend: posterior summaries of moderated mediation", {
+  fit <- mock_fit(moderation = TRUE)
+  class(fit) <- c("mockpost", "mockfit")
+  .S3method("med_draws", "mockpost", function(mod, paths, ...) {
+    rows <- match(paste(paths$lhs, paths$rhs), paste(mod$paths$lhs, mod$paths$rhs))
+    z <- qnorm(ppoints(500))
+    d <- sapply(rows, \(r) mod$paths$est[r] + mod$paths$se[r] * z[(seq_along(z) * (2 * r + 1)) %% 500 + 1])
+    structure(unname(d), type = "posterior")
+  })
+  run <- function(...) rmedsem(fit, "X", "M", "Y", moderator = "W", ...)
+  out <- suppressWarnings(run())
+  d <- med_draws(fit, data.frame(lhs = c("M", "Y"), rhs = c("X:W", "M")))
+  p <- mean(d[, 1] * d[, 2] > 0)
+  expect_equal(out$moderation$indirect.effect$pvpos, p)
+  eff <- summary(out)$effects
+  expect_equal(eff$pvpos[eff$effect == "indirect.moderation"], p)
+  expect_false(anyNA(eff$pvpos))
+  df <- as.data.frame(out)
+  expect_equal(df$pvpos[df$effect == "indirect.moderation"], p)
+  # M:W is not in the model: no probabilities
+  expect_true(is.na(out$moderation$coefs$dom$pval))
+  output <- capture.output(print(out))
+  expect_match(output[1], "Posterior summary of indirect effect")
+  expect_true(any(grepl("W: B = 0.080, SD = .*P\\(>0\\) = 1.000", output)))
+  expect_false(any(grepl("p [<=]", output)))
+
+  # user-defined methods: the whole result can be printed and plotted
+  post <- function(effect, est, draws, level, ...) med_test_posterior(effect, est, draws, level)
+  short <- function(...) post(...)[c("coef", "se", "pval", "lower", "upper")]
+  out2 <- suppressWarnings(run(inference = list(short = short, post = post)))
+  tab <- capture.output(print(out2))
+  expect_true(any(grepl("short +post", tab)))
+  row <- function(o) sub(".* ", "", grep("^Indirect effect", o, value = TRUE))
+  expect_identical(row(tab), row(output))
+  expect_output(print(suppressWarnings(run(inference = list(short = short)))), "Posterior SD")
+  expect_no_error(ggplot2::ggplot_build(plot(out2)))
+})

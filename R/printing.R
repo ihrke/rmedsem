@@ -28,7 +28,8 @@ method_label <- function(methods){
 #' @return `NULL` (invisibly)
 #' @noRd
 print_header <- function(res){
-  cat(sprintf("Significance testing of indirect effect (%s)\n",
+  cat(sprintf("%s of indirect effect (%s)\n",
+              if (is_bayes(res)) "Posterior summary" else "Significance testing",
               ifelse(res$standardized, "standardized", "unstandardized")))
   cat(sprintf("Model estimated with package '%s'%s\n", res$package,
               if (is.null(res$nobs)) "" else sprintf(" (N = %d)", as.integer(res$nobs))))
@@ -95,12 +96,18 @@ print_freq_table <- function(res, digits=3){
                         method_label(res$est.methods))
   print(mat, quote=FALSE, right=TRUE)
   print_samples(res)
-  resampling <- if (is.null(res$intervals)) intersect(res$est.methods, c("montc", "boot"))
+  percentile <- if (is.null(res$intervals)) intersect(res$est.methods, c("montc", "boot"))
                 else names(res$intervals)[res$intervals %in% "percentile"]
-  if (length(resampling) > 0)
+  # only the p-values of the built-in methods are known to be approximations
+  approx <- intersect(percentile, c("montc", "boot"))
+  own <- setdiff(percentile, approx)
+  join <- function(m) paste(method_label(m), collapse=" and ")
+  if (length(approx) > 0)
     cat(strwrap(sprintf(paste("Note: for %s, the p-value is a normal approximation",
-                              "and the CI a percentile interval."),
-                        paste(method_label(resampling), collapse=" and ")), width=80),
+                              "and the CI a percentile interval."), join(approx)), width=80),
+        sep="\n")
+  if (length(own) > 0)
+    cat(strwrap(sprintf("Note: for %s, the CI is a percentile interval.", join(own)), width=80),
         sep="\n")
   cat("\n")
   invisible(NULL)
@@ -108,21 +115,29 @@ print_freq_table <- function(res, digits=3){
 
 
 #' Print the Table of Bayesian Indirect-Effect Tests
-#' @param res an `rmedsem` object with a `bayes` element
+#'
+#' One column per element of `res$est.methods`. Quantities that a user-defined
+#' method does not return are left empty.
+#' @param res an `rmedsem` object with posterior summaries
 #' @param digits an integer, number of digits to print in table
 #' @return `NULL` (invisibly)
 #' @noRd
 print_bayes_table <- function(res, digits=3){
-  b <- res$bayes
+  fmt <- function(v) format_fixed(v, digits)
   # evidence ratios span many orders of magnitude: significant digits
-  fmt_er <- function(x) ifelse(is.infinite(x), "\u221E",
-                               formatC(x, format="fg", digits=digits))
-  mat <- data.frame(Bayes=c(format_fixed(b[c("coef","se","pvpos","pvneg")], digits),
-                            fmt_er(b[c("ERpos","ERneg")]),
-                            sprintf("[%s, %s]", format_fixed(b[["lower"]], digits),
-                                    format_fixed(b[["upper"]], digits))))
-  rownames(mat) <- c("Indirect effect", "Posterior SD", "P(>0)", "P(<0)",
-                     "ER+", "ER-", ci_label(res))
+  fmt_er <- function(x) ifelse(is.na(x), "", ifelse(is.infinite(x), "\u221E",
+                               formatC(x, format="fg", digits=digits)))
+  column <- function(m) {
+    b <- res[[m]]
+    get <- function(n) if (n %in% names(b)) b[[n]] else NA_real_
+    c(fmt(get("coef")), fmt(get("se")), fmt(get("pvpos")), fmt(get("pvneg")),
+      fmt_er(get("ERpos")), fmt_er(get("ERneg")),
+      sprintf("[%s, %s]", fmt(get("lower")), fmt(get("upper"))))
+  }
+  mat <- as.data.frame(lapply(res$est.methods, column))
+  dimnames(mat) <- list(c("Indirect effect", "Posterior SD", "P(>0)", "P(<0)",
+                          "ER+", "ER-", ci_label(res)),
+                        method_label(res$est.methods))
   print(mat)
   print_samples(res)
   cat("\n")
@@ -194,7 +209,8 @@ format_fixed <- function(x, digits){
 #' @return a string, e.g. `"95%"`
 #' @noRd
 format_percent <- function(x){
-  paste0(format(100*x, trim=TRUE, digits=3), "%")
+  # enough digits to never show a level below 100% as 100%
+  paste0(format(100*x, trim=TRUE, digits=7), "%")
 }
 
 
@@ -397,7 +413,7 @@ print_effectsize <- function(res, digits=3, indent=3){
   }
 
   if("RID" %in% names(es)){
-    cat(sprintf("%sRID = (Indirect effect / Direct effect)\n", indstr))
+    cat(sprintf("%sRID = (|Indirect effect| / |Direct effect|)\n", indstr))
     problem <- effect_size_problem(res, "RID", digits)
     if(!is.null(problem)){
       cat_wrapped(sprintf("RID is not reported: %s", problem), indent + 6)
@@ -444,10 +460,13 @@ print_moderation <- function(res, ci_moderation=FALSE, digits=3){
   n.direct <- length(direct)
 
   fmt <- function(x) format_fixed(x, digits)
-  se.lab <- if (is_bayes(res)) "SD" else "se"
+  bayes <- is_bayes(res)
   fmt_mod <- function(label, e) {
-    out <- sprintf("   %s | %s: B = %s, %s = %s, %s\n", label, moderator, fmt(e$coef),
-                   se.lab, fmt(e$se), format_step_p(e$pval, digits, sep=" "))
+    # no p-values for posterior summaries
+    test <- if (!bayes) paste0(", ", format_step_p(e$pval, digits, sep=" "))
+            else if (!is.null(e$pvpos)) sprintf(", P(>0) = %s", fmt(e$pvpos)) else ""
+    out <- sprintf("   %s | %s: B = %s, %s = %s%s\n", label, moderator, fmt(e$coef),
+                   if (bayes) "SD" else "se", fmt(e$se), test)
     if (ci_moderation)
       out <- paste0(out, sprintf("   %s   %s = [%s, %s]\n", strrep(" ", nchar(label)),
                                  ci_label(res), fmt(e$lower), fmt(e$upper)))

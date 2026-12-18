@@ -294,3 +294,17 @@ test_that("moderation effects are in summary, coef, confint and as.data.frame", 
   expect_true(is.na(df$method[df$effect == "direct.moderation"]))
   expect_error(confint(out, parm = "foo"), "'indirect.moderation'")
 })
+
+test_that("levels close to 100% are not shown as 100%", {
+  expect_identical(vapply(c(0.95, 0.999, 0.9999), format_percent, ""),
+                   c("95%", "99.9%", "99.99%"))
+})
+
+test_that("the RID formula shows the absolute values", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  out <- rmedsem(fit, "math", "read", "science", seed = 1)
+  expect_output(print(out), "RID = (|Indirect effect| / |Direct effect|)", fixed = TRUE)
+  # long method names in the accessors
+  expect_identical(confint(out, method = "montecarlo"), confint(out, method = "montc"))
+  expect_error(coef(out, method = "bootstrap"), "must be one of")
+})

@@ -396,7 +396,7 @@ test_that("method properties: framework and interval", {
   attr(qb, "interval") <- "percentile"
   out <- rmedsem(fit, "math", "read", "science", inference = list("sobel", "delta", qb = qb))
   expect_match(paste(capture.output(print(out)), collapse = " "),
-               "for qb, the p-value is a normal approximation")
+               "Note: for qb, the CI is a percentile interval.", fixed = TRUE)
   # no classification if the primary method is Bayesian
   attr(qb, "framework") <- "bayesian"
   out <- rmedsem(fit, "math", "read", "science", inference = list("sobel", qb = qb))

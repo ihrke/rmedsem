@@ -737,12 +737,17 @@ moderation_effects <- function(est, etest, bayes, vars, moderator, level){
       r <- wald_test(est$coef[[role]], est$se[[role]], level)
       r[["pval"]] <- est$pvalue[[role]]
     }
-    list(lhs=lhs, rhs=rhs, coef=est$coef[[role]], se=r[["se"]], pval=r[["pval"]],
-         lower=r[["lower"]], upper=r[["upper"]])
+    c(list(lhs=lhs, rhs=rhs), effect_entry(r))
   }
-  effect_entry <- function(r)
-    list(coef=r[["coef"]], se=r[["se"]], pval=r[["pval"]],
-         lower=r[["lower"]], upper=r[["upper"]])
+  # posterior summaries keep the probabilities of a positive and negative effect
+  effect_entry <- function(r) {
+    e <- as.list(r[intersect(c("coef", "se", "pval", "lower", "upper",
+                               if (bayes) c("pvpos", "pvneg")), names(r))])
+    # a path that is not in the model has no test
+    if (bayes && isTRUE(r[["se"]] == 0))
+      e[intersect(c("pval", "pvpos", "pvneg"), names(e))] <- NA_real_
+    e
+  }
   effects <- med_effects()
   both <- all(est$se[c("a3", "b3")] > 0)
   list(has.moderator=TRUE,

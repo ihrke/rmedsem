@@ -165,7 +165,9 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #'   the moderation effects (moderated mediation only)
 #' @param method estimation method for the indirect effect, one of
 #'   `object$est.methods` (e.g., `"sobel"`, `"delta"`, `"montc"`, `"boot"` or
-#'   `"bayes"`); see section 'Extracting results' for the default
+#'   `"bayes"`); the long names `"montecarlo"`, `"bootstrap"` and
+#'   `"posterior"` are accepted, too. See section 'Extracting results' for
+#'   the default
 #' @param parm character vector; a subset of the names of `coef(object)`,
 #'   e.g. `c("indirect", "direct", "total")`
 #' @param level the confidence level. The intervals are computed by
@@ -431,8 +433,9 @@ effects_table <- function(res){
          row("total", NA_character_, res$total.effect)),
     # the moderated direct path is a path estimate, not tested with a method
     lapply(names(mods), \(n) row(n, if (n == "direct.moderation") NA_character_ else mod.method,
-                                 unlist(mods[[n]][c("coef", "se", "pval",
-                                                                  "lower", "upper")])))))
+                                 unlist(mods[[n]][intersect(c("coef", "se", "pval", "lower",
+                                                              "upper", "pvpos", "pvneg"),
+                                                            names(mods[[n]]))])))))
 }
 
 #' Resolve the Estimation Method for Accessor Functions
@@ -444,6 +447,8 @@ resolve_method <- function(res, method){
   if (is.null(method))
     return(zlc_method(res))
   check_string(method, "method")
+  if (!method %in% res$est.methods && method %in% names(builtin_methods))
+    method <- builtin_methods[[method]]
   if (!method %in% res$est.methods)
     stop(sprintf("'method' must be one of %s for this model.",
                  paste(sprintf("'%s'", res$est.methods), collapse=", ")), call.=FALSE)
@@ -483,7 +488,7 @@ confint.rmedsem <- function(object, parm, level=NULL, method=NULL, ...){
     colnames(ci) <- c("lower", "upper")
   } else {
     probs <- c((1-stored)/2, 1-(1-stored)/2)
-    colnames(ci) <- paste(format(100*probs, trim=TRUE, scientific=FALSE, digits=3), "%")
+    colnames(ci) <- paste(format(100*probs, trim=TRUE, scientific=FALSE, digits=7), "%")
   }
   if (!missing(parm)) {
     if (!is.character(parm) || !all(parm %in% rownames(ci)))
@@ -568,7 +573,8 @@ as.data.frame.rmedsem <- function(x, ...){
       r[, cols] <- NA
       r$effect <- n
       r$method <- if (n == "direct.moderation") NA_character_ else mod.method
-      for (k in intersect(c("coef", "se", "pval", "lower", "upper"), cols))
+      for (k in intersect(c("coef", "se", "pval", "lower", "upper", "pvpos", "pvneg"),
+                          intersect(cols, names(mods[[n]]))))
         r[[k]] <- mods[[n]][[k]]
       r
     })
