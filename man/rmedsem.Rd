@@ -166,7 +166,11 @@ With a \code{moderator} W, the model must contain an interaction of W with X
 variable).
 
 The indirect, direct and total effects are those at W = 0, which is the mean
-of latent and of centered observed moderators. The moderation effects are
+of latent and of centered observed moderators. This also holds for
+standardized effects and effect sizes; \code{lavaan::standardizedSolution()}, in
+contrast, gives the effects of X and M at the mean of W if the model has a
+term \code{X:W} or \code{M:W}. For the effects at another value of W, subtract this
+value from W and fit the model again. The moderation effects are
 their changes if W increases from 0 to 1. If only a or only b is moderated,
 the change of the indirect effect is the index of moderated mediation
 (Hayes, 2015); if both are, its slope at W = 0 is reported in addition (see
@@ -175,7 +179,7 @@ the change of the indirect effect is the index of moderated mediation
 Standardized moderation effects are changes per standard deviation of W only
 if the interaction is a term \code{X:W} of the model. A product that is a variable
 of its own is standardized with its own standard deviation, and a warning is
-given.
+given. The same applies if \code{indep} is an interaction (mediated moderation).
 }
 
 \examples{
@@ -232,7 +236,8 @@ if (requireNamespace("modsem", quietly = TRUE)) {
   est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 
   # mediated moderation
-  rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell")
+  rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell",
+          standardized = FALSE)
 
   # moderated mediation
   rmedsem(est, indep = "OwnLook", med = "SelfEst", dep = "MentWell",

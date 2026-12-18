@@ -22,13 +22,17 @@
 * Moderated mediation for all supported packages that estimate interactions
 * `summary()` shows a p-value for the total effect
 * Moderation effects in `summary()`, `coef()`, `confint()` and `as.data.frame()`
-* Warnings for further paths from X to Y, interactions that are ignored, ordered
-  variables, non-convergence and failed bootstrap samples
+* Warnings for further paths from X to Y, interactions that are ignored, the scale
+  of standardized interactions, ordered variables, non-convergence and failed
+  bootstrap samples
 * New vignettes: "Get started with rmedsem", "Technical details" and "Adding a
   backend and an inference method"
 
 ## Bug fixes
 
+* lavaan and blavaan: standardized effects, Upsilon and the rule for RIT in models with
+  an interaction `X:W` refer to W = 0, like the unstandardized effects (before: to the
+  mean of W)
 * modsem: corrected standard errors of standardized effects; multi-group models are
   rejected (before: results of the first group)
 * lavaan: corrected standard errors for models with equality constraints

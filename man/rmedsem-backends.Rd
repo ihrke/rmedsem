@@ -164,15 +164,20 @@ and \code{rhs}, one row per regression path \code{lhs ~ rhs}, and optionally a
 logical column \code{free}, \code{FALSE} for paths fixed to a value, and a
 logical column \code{zero}, \code{TRUE} for paths fixed to zero, which are then
 not followed when the model is searched for other paths from X to Y).
-Optional elements are \code{ordered} (names of ordered categorical variables)
-and \code{indicators} (a data frame with columns \code{lhs} and \code{rhs}, the paths
+Optional elements are \code{ordered} (names of ordered categorical variables),
+\code{indicators} (a data frame with columns \code{lhs} and \code{rhs}, the paths
 from factors, \code{rhs}, to their indicators, \code{lhs}, which are followed
-in this search). The result is used to
+in this search) and \code{product.scale} (names of terms with \code{:} whose
+coefficients are standardized with the standard deviation of the
+product). The result is used to
 check that the mediation paths exist and to resolve the names of
 interaction terms: an interaction of \code{X} and \code{W} may be called \code{X:W},
 \code{W:X}, \code{XW} or \code{WX}. Standardized coefficients of terms with \code{:} must
-be standardized with SD(X) SD(W); for the other names, \code{\link[=rmedsem]{rmedsem()}}
-warns that the standard deviation of the product is used.}
+be standardized with SD(X) SD(W), unless they are in \code{product.scale};
+for these and for the other names, \code{\link[=rmedsem]{rmedsem()}} warns that the standard
+deviation of the product is used. Standardized coefficients of X, M and
+W must be those at a value of 0 of the variable they interact with, as
+for unstandardized coefficients.}
 \item{\code{med_estimates(mod, paths, standardized = TRUE, ...)}}{The
 estimates of the regression paths in \code{paths} (a data frame with
 columns \code{lhs} and \code{rhs}). A list with elements

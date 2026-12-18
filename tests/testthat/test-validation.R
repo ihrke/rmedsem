@@ -247,3 +247,98 @@ test_that("blavaan: a small model and its posterior draws", {
                c(mean(tot), hand_interval(tot)), tolerance = 1e-6)
   expect_true(out$posterior)
 })
+
+
+# --- standardized effects with interaction terms of variables that are not centered ---
+
+# standardized coefficients at W = 0 (and X = 0), computed from the regressions
+std_at_zero <- function(d) {
+  a <- coef(lm(M ~ X * W, d))
+  b <- coef(lm(Y ~ M + X * W, d))
+  s <- vapply(d, sd, numeric(1))
+  c(a = a[["X"]] * s[["X"]] / s[["M"]], b = b[["M"]] * s[["M"]] / s[["Y"]],
+    c = b[["X"]] * s[["X"]] / s[["Y"]],
+    a3 = a[["X:W"]] * s[["X"]] * s[["W"]] / s[["M"]],
+    c3 = b[["X:W"]] * s[["X"]] * s[["W"]] / s[["Y"]])
+}
+
+crossover_data <- function(n = 600) {
+  set.seed(1)
+  X <- rnorm(n, 5, 2)
+  W <- rnorm(n, 3, 1.5)
+  M <- -0.4 * X + 0.3 * W + 0.25 * X * W + rnorm(n)
+  Y <- 0.3 * M + 0.2 * X + 0.1 * W + 0.05 * X * W + rnorm(n)
+  data.frame(X, W, M, Y)
+}
+crossover_model <- "M ~ X + W + X:W\nY ~ M + X + W + X:W"
+
+test_that("standardized effects are those at W = 0, not at the mean of W", {
+  d <- crossover_data()
+  r <- std_at_zero(d)
+  for (mode in c("component", "product")) {
+    fit <- lavaan::sem(crossover_model, data = d, std.ov.interaction = mode)
+    out <- rmedsem(fit, "X", "M", "Y", moderator = "W", standardized = TRUE, seed = 1)
+    expect_equal(coef(out)[["indirect"]], r[["a"]] * r[["b"]], tolerance = 0.01)
+    expect_equal(coef(out)[["direct"]], r[["c"]], tolerance = 0.01)
+    expect_equal(out$moderation$coefs$moi$coef, r[["a3"]], tolerance = 0.01)
+    expect_equal(out$moderation$coefs$doi$coef, r[["c3"]], tolerance = 0.01)
+    # same sign and significance as the unstandardized effect
+    raw <- rmedsem(fit, "X", "M", "Y", moderator = "W", seed = 1)
+    expect_lt(coef(raw)[["indirect"]], 0)
+    expect_equal(out$delta[["zval"]], raw$delta[["zval"]], tolerance = 0.02)
+    expect_equal(out$moderation$indirect.effect$se / out$moderation$indirect.effect$coef,
+                 raw$moderation$indirect.effect$se / raw$moderation$indirect.effect$coef,
+                 tolerance = 0.05)
+    # Upsilon and the size of the total effect at the same value of W
+    expect_equal(raw$effect.size$upsilon$unadjusted, (r[["a"]] * r[["b"]])^2, tolerance = 0.01)
+    expect_equal(raw$effect.size$RIT$tot_eff_std, r[["a"]] * r[["b"]] + r[["c"]],
+                 tolerance = 0.01)
+    expect_warning(def <- rmedsem(fit, "X", "M", "Y", seed = 1), "hold only where 'W' is 0")
+    expect_equal(coef(def)[["indirect"]], coef(out)[["indirect"]])
+  }
+})
+
+test_that("standardized bootstrap samples are those at W = 0", {
+  d <- crossover_data(200)
+  # lavaan warns about intervals from few bootstrap samples
+  fit <- suppressWarnings(lavaan::sem(crossover_model, data = d, se = "bootstrap",
+                                      bootstrap = 30, iseed = 1))
+  paths <- data.frame(lhs = c("M", "Y", "Y", "M"), rhs = c("X", "M", "X", "X:W"))
+  draws <- suppressWarnings(med_draws(fit, paths))
+  raw <- suppressWarnings(med_draws(fit, paths, standardized = FALSE))
+  # the standardized samples have the signs of the raw samples
+  expect_true(all(sign(draws) == sign(raw)))
+  est <- suppressWarnings(med_estimates(fit, paths))
+  expect_equal(sqrt(diag(est$vcov)), est$coef$se, tolerance = 1e-6)
+  expect_equal(colMeans(draws), est$coef$est, tolerance = 0.1)
+  out <- suppressWarnings(rmedsem(fit, "X", "M", "Y", moderator = "W", standardized = TRUE))
+  expect_equal(unname(out$boot[c("lower", "upper")]), hand_interval(draws[, 1] * draws[, 2]))
+})
+
+test_that("blavaan: standardized posterior effects are those at W = 0", {
+  skip_on_cran()
+  skip_if_not_installed("blavaan")
+  require(blavaan)
+  d <- crossover_data(200)
+  fit <- suppressWarnings(blavaan::bsem(crossover_model, data = d, n.chains = 2,
+                                        burnin = 300, sample = 300, seed = 1,
+                                        bcontrol = list(refresh = 0)))
+  out <- suppressWarnings(rmedsem(fit, "X", "M", "Y", moderator = "W"))
+  r <- std_at_zero(d)
+  expect_equal(coef(out)[["indirect"]], r[["a"]] * r[["b"]], tolerance = 0.1)
+  expect_equal(out$moderation$coefs$moi$coef, r[["a3"]], tolerance = 0.1)
+})
+
+test_that("mediated moderation: products with their own scale give a warning", {
+  d <- crossover_data(200)
+  d$XW <- d$X * d$W
+  fit <- lavaan::sem("M ~ X + W + XW\nY ~ M + X + W + XW", data = d)
+  for (name in c("X:W", "XW")) {
+    expect_warning(rmedsem(fit, name, "M", "Y"), "'XW' are not the effects of a change")
+    expect_no_warning(rmedsem(fit, name, "M", "Y", standardized = FALSE))
+  }
+  fit <- lavaan::sem(crossover_model, data = d)
+  expect_no_warning(out <- rmedsem(fit, "X:W", "M", "Y"))
+  r <- std_at_zero(d)
+  expect_equal(coef(out)[["indirect"]], r[["a3"]] * r[["b"]], tolerance = 0.01)
+})

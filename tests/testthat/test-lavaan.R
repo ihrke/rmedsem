@@ -210,7 +210,7 @@ test_that("lavaan: moderated mediation with a product-indicator latent variable"
   set.seed(1)
   expect_warning(out <- rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
                                 moderator = "OwnPers", standardized = TRUE),
-                 "Standardized moderation effects")
+                 "Standardized effects of the interaction term")
   m <- out$moderation
 
   std <- lavaan::standardizedsolution(mod)
@@ -381,7 +381,7 @@ test_that("with one moderated path there is no separate slope", {
 test_that("standardized moderation effects give a warning", {
   expect_warning(rmedsem(both_moderated_fit(), "x", "m", "y", moderator = "w",
                          standardized = TRUE),
-                 "Standardized moderation effects")
+                 "Standardized effects of the interaction term")
 })
 
 test_that("X:W has the scale of SD(X) * SD(W), a product variable has not", {
@@ -399,7 +399,7 @@ test_that("X:W has the scale of SD(X) * SD(W), a product variable has not", {
   a3 <- coef(lm(scale(m) ~ scale(x) * scale(w)))[[4]]
   expect_no_warning(out <- run("x:w"))
   expect_equal(out$moderation$coefs$moi$coef, a3, tolerance = 0.005)
-  expect_warning(out <- run("xw"), "'xw' are variables of their own")
+  expect_warning(out <- run("xw"), "'xw' are not the effects")
   expect_gt(out$moderation$coefs$moi$coef, 1.5 * a3)
   expect_match(plot(out)$labels$subtitle, "Effects at w = 0")
 })

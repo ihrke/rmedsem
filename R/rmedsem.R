@@ -129,7 +129,11 @@ utils::globalVariables(c(
 #' variable).
 #'
 #' The indirect, direct and total effects are those at W = 0, which is the mean
-#' of latent and of centered observed moderators. The moderation effects are
+#' of latent and of centered observed moderators. This also holds for
+#' standardized effects and effect sizes; `lavaan::standardizedSolution()`, in
+#' contrast, gives the effects of X and M at the mean of W if the model has a
+#' term `X:W` or `M:W`. For the effects at another value of W, subtract this
+#' value from W and fit the model again. The moderation effects are
 #' their changes if W increases from 0 to 1. If only a or only b is moderated,
 #' the change of the indirect effect is the index of moderated mediation
 #' (Hayes, 2015); if both are, its slope at W = 0 is reported in addition (see
@@ -138,7 +142,7 @@ utils::globalVariables(c(
 #' Standardized moderation effects are changes per standard deviation of W only
 #' if the interaction is a term `X:W` of the model. A product that is a variable
 #' of its own is standardized with its own standard deviation, and a warning is
-#' given.
+#' given. The same applies if `indep` is an interaction (mediated moderation).
 #'
 #' @references
 #' Hayes, A. F. (2015). An index and test of linear moderated mediation.
@@ -217,7 +221,8 @@ utils::globalVariables(c(
 #'   est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 #'
 #'   # mediated moderation
-#'   rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell")
+#'   rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell",
+#'           standardized = FALSE)
 #'
 #'   # moderated mediation
 #'   rmedsem(est, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
@@ -343,7 +348,7 @@ rmedsem <- function(mod, indep, med, dep,
   mod <- if (is.null(seed)) med_prepare(mod, ...) else med_prepare(mod, seed=seed, ...)
   est <- path_estimates(mod, paths, standardized, ...)
   if (est$standardized)
-    check_product_scale(paths)
+    check_product_scale(paths, struct)
   draws <- path_draws(mod, paths, est$standardized, ...)
   if (identical(attr(draws, "type"), "bootstrap") &&
       nrow(draws) < 0.9 * attr(draws, "requested"))
@@ -518,18 +523,26 @@ mediation_paths <- function(struct, indep, med, dep, moderator){
 #' modsem) is standardized with its own standard deviation, which is in
 #' general different.
 #' @param paths the result of `mediation_paths()`
+#' @param struct the result of `med_structure()`; its optional element
+#'   `product.scale` has the names of terms `X:W` that are standardized with
+#'   the standard deviation of the product
 #' @return `NULL` (invisibly)
 #' @noRd
-check_product_scale <- function(paths){
+check_product_scale <- function(paths, struct){
   terms <- unique(paths$rhs[paths$role %in% c("a3", "b3", "c3") & paths$exists])
-  product <- terms[!grepl(":", terms, fixed=TRUE)]
+  product <- terms[!grepl(":", terms, fixed=TRUE) | terms %in% struct$product.scale]
+  # mediated moderation: X itself is an interaction term
+  indep <- paths$rhs[paths$role == "a"]
+  if (indep %in% struct$product.scale ||
+      indep %in% outer(struct$vars, struct$vars, paste0))
+    product <- union(product, indep)
   if (length(product) > 0)
-    warning(sprintf(paste0("Standardized moderation effects are not the effects of a change ",
-                           "of the moderator by one standard deviation here: the interaction ",
-                           "term(s) %s are variables of their own and standardized with the ",
-                           "standard deviation of the product. Use unstandardized effects ",
-                           "(standardized = FALSE) or, if the package supports it, an ",
-                           "interaction term X:W in the model."),
+    warning(sprintf(paste0("Standardized effects of the interaction term(s) %s are not the ",
+                           "effects of a change of the moderator by one standard deviation, ",
+                           "because the term(s) are standardized with the standard deviation ",
+                           "of the product. Use unstandardized effects (standardized = FALSE) ",
+                           "or, if the package supports it, an interaction term X:W in the ",
+                           "model."),
                     paste(sprintf("'%s'", product), collapse=", ")), call.=FALSE)
   invisible(NULL)
 }

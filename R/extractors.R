@@ -21,15 +21,20 @@
 #'     logical column `free`, `FALSE` for paths fixed to a value, and a
 #'     logical column `zero`, `TRUE` for paths fixed to zero, which are then
 #'     not followed when the model is searched for other paths from X to Y).
-#'     Optional elements are `ordered` (names of ordered categorical variables)
-#'     and `indicators` (a data frame with columns `lhs` and `rhs`, the paths
+#'     Optional elements are `ordered` (names of ordered categorical variables),
+#'     `indicators` (a data frame with columns `lhs` and `rhs`, the paths
 #'     from factors, `rhs`, to their indicators, `lhs`, which are followed
-#'     in this search). The result is used to
+#'     in this search) and `product.scale` (names of terms with `:` whose
+#'     coefficients are standardized with the standard deviation of the
+#'     product). The result is used to
 #'     check that the mediation paths exist and to resolve the names of
 #'     interaction terms: an interaction of `X` and `W` may be called `X:W`,
 #'     `W:X`, `XW` or `WX`. Standardized coefficients of terms with `:` must
-#'     be standardized with SD(X) SD(W); for the other names, [rmedsem()]
-#'     warns that the standard deviation of the product is used.}
+#'     be standardized with SD(X) SD(W), unless they are in `product.scale`;
+#'     for these and for the other names, [rmedsem()] warns that the standard
+#'     deviation of the product is used. Standardized coefficients of X, M and
+#'     W must be those at a value of 0 of the variable they interact with, as
+#'     for unstandardized coefficients.}
 #'   \item{`med_estimates(mod, paths, standardized = TRUE, ...)`}{The
 #'     estimates of the regression paths in `paths` (a data frame with
 #'     columns `lhs` and `rhs`). A list with elements

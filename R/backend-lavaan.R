@@ -30,7 +30,84 @@ lavaan_structure <- function(mod, package){
        paths=data.frame(lhs=reg$lhs, rhs=reg$rhs, free=free,
                         zero=!free & abs(reg$est) < 1e-8),
        indicators=indicator_paths(pt),
-       ordered=lavaan::lavNames(mod, "ov.ord"))
+       ordered=lavaan::lavNames(mod, "ov.ord"),
+       product.scale=if (!lavaan_component_sd()) grep(":", reg$rhs, fixed=TRUE, value=TRUE))
+}
+
+#' Whether lavaan can standardize `X:W` with SD(X) * SD(W)
+#'
+#' Versions without the option `std.ov.interaction` always use the standard
+#' deviation of the product.
+#' @return logical
+#' @noRd
+lavaan_component_sd <- function()
+  "std.ov.interaction" %in% names(lavaan::lavOptions())
+
+#' Set how lavaan standardizes models with interaction terms `X:W`
+#'
+#' With `"component"`, lavaan's default, the coefficient of `X:W` is
+#' standardized with SD(X) * SD(W), but those of X and W are changed to the
+#' effects at the means of W and X. With `"product"`, X and W keep their
+#' effects at W = 0 and X = 0, but `X:W` is standardized with its own
+#' standard deviation.
+#' @param mod a fitted `lavaan` or `blavaan` model
+#' @param mode `"component"` or `"product"`
+#' @return the model with the option set, whatever it was fitted with
+#' @noRd
+lavaan_std_mode <- function(mod, mode){
+  mod@Options$std.ov.interaction <- mode
+  mod
+}
+
+#' Whether a lavaan model has regressions on interaction terms `X:W`
+#' @param mod a fitted `lavaan` or `blavaan` model
+#' @return logical
+#' @noRd
+has_interaction_terms <- function(mod){
+  pt <- lavaan::parTable(mod)
+  any(pt$op == "~" & grepl(":", pt$rhs, fixed=TRUE))
+}
+
+#' Standardized estimates of a lavaan model
+#'
+#' The coefficients of `X:W` are standardized with SD(X) * SD(W), those of X
+#' and W are the effects at W = 0 and X = 0, as for unstandardized estimates
+#' (see `lavaan_std_mode()`).
+#' @param mod a fitted `lavaan` model
+#' @param paths data frame with columns `lhs` and `rhs`
+#' @return a list with elements `tab` (data frame with one row per path),
+#'   `vcov` (`NULL` if a path is fixed) and `draws` (the standardized
+#'   bootstrap samples with one column per path, or `NULL`)
+#' @noRd
+lavaan_std_paths <- function(mod, paths){
+  free <- lavaan::parTable(mod)$free[path_rows(lavaan::parTable(mod), paths)]
+  get <- function(mod) {
+    tab <- lavaan::standardizedsolution(mod)
+    rows <- path_rows(tab, paths)
+    draws <- lavaan_boot_std(tab)
+    tab$est <- tab$est.std
+    list(tab=as.data.frame(tab)[rows, c("lhs", "rhs", "est", "se", "pvalue")],
+         vcov=if (all(free > 0))
+           unname(unclass(lavaan::lavInspect(mod, what="vcov.std.all"))[free, free, drop=FALSE]),
+         draws=if (!is.null(draws)) unname(draws[, rows, drop=FALSE]))
+  }
+  if (!has_interaction_terms(mod))
+    return(get(mod))
+  res <- get(lavaan_std_mode(mod, "product"))
+  int <- grepl(":", paths$rhs, fixed=TRUE)
+  if (any(int)) {
+    comp <- get(lavaan_std_mode(mod, "component"))
+    if (!is.null(res$vcov)) {
+      # standard errors of each coefficient with its own standardization; the
+      # two differ by a scaling factor, which does not affect the correlations
+      scale <- ifelse(int & res$tab$se > 0, comp$tab$se / res$tab$se, 1)
+      res$vcov <- res$vcov * outer(scale, scale)
+    }
+    res$tab[int, ] <- comp$tab[int, ]
+    if (!is.null(res$draws))
+      res$draws[, int] <- comp$draws[, int]
+  }
+  res
 }
 
 #' Stop for lavaan models without standard errors
@@ -109,25 +186,21 @@ med_structure.lavaan <- function(mod, ...)
 #' @export
 med_estimates.lavaan <- function(mod, paths, standardized = TRUE, ...){
   if (standardized) {
-    V <- lavaan::lavInspect(mod, what="vcov.std.all")
-    tab <- lavaan::standardizedsolution(mod)
-    tab$est <- tab$est.std
-  } else {
-    V <- lavaan::vcov(mod)
-    tab <- lavaan::parameterEstimates(mod)
-  }
-  if (standardized && lavaan::lavInspect(mod, "options")$se == "bootstrap") {
-    # lavaan's standard errors of the standardized solution are the standard
-    # deviations (divisor n) of the standardized bootstrap samples; the
-    # covariances are taken from the same samples
-    draws <- lavaan_boot_std(tab)
-    if (!is.null(draws)) {
-      rows <- path_rows(tab, paths)
-      draws <- draws[stats::complete.cases(draws[, rows, drop=FALSE]), rows, drop=FALSE]
+    s <- lavaan_std_paths(mod, paths)
+    V <- s$vcov
+    if (lavaan::lavInspect(mod, "options")$se == "bootstrap" && !is.null(s$draws)) {
+      # lavaan's standard errors of the standardized solution are the standard
+      # deviations (divisor n) of the standardized bootstrap samples; the
+      # covariances are taken from the same samples
+      draws <- s$draws[stats::complete.cases(s$draws), , drop=FALSE]
       V <- stats::cov(draws) * (nrow(draws) - 1) / nrow(draws)
-      return(estimates_list(tab, rows, V, standardized))
+    } else {
+      free_index(lavaan::parTable(mod), paths) # stops if a path is fixed
     }
+    return(estimates_list(s$tab, seq_len(nrow(paths)), V, standardized))
   }
+  V <- lavaan::vcov(mod)
+  tab <- lavaan::parameterEstimates(mod)
   # rows of the vcov are the free parameters, in the order of pt$free;
   # labels can be shared by several parameters (equality constraints)
   free <- free_index(lavaan::parTable(mod), paths)
@@ -145,14 +218,12 @@ med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
   inadmissible <- length(setdiff(attr(boot, "nonadmissible"), failed))
   if (standardized) {
     # the standardized solution of each bootstrap sample (lavaan >= 0.6-13)
-    tab <- lavaan::standardizedsolution(mod)
-    draws <- lavaan_boot_std(tab)
+    draws <- lavaan_std_paths(mod, paths)$draws
     if (is.null(draws)) {
       warning("The standardized bootstrap samples are not available in this lavaan ",
               "version; the Monte-Carlo test is used instead.", call.=FALSE)
       return(NULL)
     }
-    draws <- draws[, path_rows(tab, paths), drop=FALSE]
   } else {
     pt <- lavaan::parTable(mod)
     draws <- boot
@@ -229,13 +300,28 @@ med_estimates.blavaan <- function(mod, paths, standardized = TRUE, ...){
        prior=blavaan_priors(mod, paths))
 }
 
+#' Standardized posterior draws of a blavaan model
+#' @param mod a `blavaan` model
+#' @return a matrix with one column per parameter, with interaction terms
+#'   standardized as in `lavaan_std_paths()`
+#' @noRd
+blavaan_std_posterior <- function(mod){
+  if (!has_interaction_terms(mod))
+    return(blavaan::standardizedposterior(mod))
+  draws <- blavaan::standardizedposterior(lavaan_std_mode(mod, "product"))
+  comp <- blavaan::standardizedposterior(lavaan_std_mode(mod, "component"))
+  int <- grep("~[^~]*:", colnames(draws))
+  draws[, int] <- comp[, int]
+  draws
+}
+
 #' @rdname rmedsem-backends
 #' @export
 med_prepare.blavaan <- function(mod, ...){
   # the standardized posterior is computed once (it is slow); it is also
   # reused if the user passes a model returned by med_prepare()
   if (is.null(attr(mod, "rmedsem_stdpost")))
-    attr(mod, "rmedsem_stdpost") <- blavaan::standardizedposterior(mod)
+    attr(mod, "rmedsem_stdpost") <- blavaan_std_posterior(mod)
   mod
 }
 
@@ -245,7 +331,7 @@ med_draws.blavaan <- function(mod, paths, standardized = TRUE, ...){
   # always standardized
   draws <- attr(mod, "rmedsem_stdpost")
   if (is.null(draws))
-    draws <- blavaan::standardizedposterior(mod)
+    draws <- blavaan_std_posterior(mod)
   draws_matrix(draws[, sprintf("%s~%s", paths$lhs, paths$rhs), drop=FALSE],
                "posterior")
 }
