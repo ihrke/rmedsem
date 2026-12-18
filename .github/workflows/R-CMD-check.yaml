@@ -41,7 +41,9 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          # blavaan does not compile with RcppEigen 0.5.0.1 (Eigen 5) on Linux;
+          # remove the pin when this is fixed in blavaan or StanHeaders
+          extra-packages: any::rcmdcheck${{ runner.os == 'Linux' && ', RcppEigen@0.3.4.0.2' || '' }}
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
