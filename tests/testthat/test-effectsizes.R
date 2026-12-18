@@ -26,9 +26,13 @@ test_that("the rule for small total effects does not depend on the units", {
   d <- rmedsem::hsbdemo
   d100 <- transform(d, science = science * 100)
   d001 <- transform(d, science = science / 100)
+  # lavaan warns about the very different variances
+  fit <- function(dd) withCallingHandlers(
+    lavaan::sem(model, data = dd),
+    warning = \(w) if (grepl("observed variances", conditionMessage(w)))
+      invokeRestart("muffleWarning"))
   outs <- lapply(list(d, d100, d001), \(dd)
-    rmedsem(lavaan::sem(model, data = dd), "math", "read", "science",
-            standardized = FALSE))
+    rmedsem(fit(dd), "math", "read", "science", standardized = FALSE))
   totals <- vapply(outs, \(o) o$effect.size$RIT$tot_eff, numeric(1))
   expect_gt(max(totals) / min(totals), 1000)
   # the decision is based on the standardized total effect, the same for all
