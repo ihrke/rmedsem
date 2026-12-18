@@ -116,11 +116,12 @@ test_that("lavaan: unstandardized works", {
   expect_equal(unname(out$sobel["coef"]), beta_MX * beta_YMX, tolerance = 1e-6)
 })
 
-test_that("lavaan: confidence intervals bracket the point estimate", {
+test_that("lavaan: normal intervals contain the point estimate", {
   mod <- fit_hsbdemo()
   out <- rmedsem(mod, indep = "math", med = "read", dep = "science")
 
-  for (method in c("sobel", "delta", "montc")) {
+  # not guaranteed for percentile intervals (Monte-Carlo, bootstrap)
+  for (method in c("sobel", "delta")) {
     est <- out[[method]]
     expect_true(est["lower"] <= est["coef"])
     expect_true(est["coef"] <= est["upper"])
