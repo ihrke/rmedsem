@@ -109,11 +109,11 @@ c(sobel = sqrt(b^2 * V[1, 1] + a^2 * V[2, 2]),
 c(sobel = out$sobel[["se"]], delta = out$delta[["se"]])
 ```
 
-With observed variables and uncorrelated error terms, the unstandardized estimates of
-a and b are uncorrelated,
-and the two tests agree. Standardization, latent variables and equality
-constraints make them correlated. The covariance of a * b and c also matters for
-the total effect, which is therefore never tested with the Sobel test.
+With observed variables and uncorrelated error terms, the unstandardized estimates
+of a and b are uncorrelated, and the two tests agree. Standardization, latent
+variables and equality constraints make them correlated. The covariance of a * b
+and c also matters for the total effect, which is therefore never tested with the
+Sobel test.
 
 ### Percentile and normal intervals
 
@@ -257,6 +257,36 @@ coded so that 0 is a meaningful value.
 - Models without standard errors.
 - Effects through several mediators in sequence, or the sum of several indirect
   effects. Each mediator can be analysed separately.
+
+## Validation
+
+The results can be compared with effects that are defined in the model itself.
+In **lavaan**, this is done with the operator `:=`:
+
+```{r}
+check <- lavaan::sem("read ~ a * math
+                      science ~ b * read + c * math
+                      indirect := a * b
+                      total := a * b + c", data = hsbdemo)
+res <- rmedsem(check, indep = "math", med = "read", dep = "science",
+               inference = c("sobel", "delta"))
+std <- lavaan::standardizedSolution(check)
+std[std$op == ":=", c("lhs", "est.std", "se", "ci.lower", "ci.upper")]
+rbind(indirect = res$delta[c("coef", "se", "lower", "upper")],
+      total = res$total.effect[c("coef", "se", "lower", "upper")])
+```
+
+The tests of the package contain further comparisons with results that are
+computed without `rmedsem` (file `tests/testthat/test-validation.R` of the source
+package):
+
+| Result | Compared with |
+|:-------|:--------------|
+| Indirect, direct and total effects, delta method | defined parameters in **lavaan** |
+| Monte-Carlo interval | exact distribution of a * b, by numerical integration |
+| Bootstrap intervals | bootstrap samples of **lavaan**, **cSEM** and **plssem** |
+| Posterior summaries | posterior draws of **blavaan**, standardized by hand |
+| Moderated mediation | differences between predictions of two `lm()` models |
 
 ## References
 
