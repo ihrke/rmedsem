@@ -21,7 +21,7 @@
 #' `summary()` marks them as not interpreted) if they should not be interpreted: RIT if the
 #' indirect and direct effects have opposite signs, if the standardized total
 #' effect is small (|total| < 0.2; also for unstandardized results), or if the
-#' model has other paths from X to Y; RID if the direct effect is not
+#' model has other paths from X to Y or an interaction of X and M; RID if the direct effect is not
 #' significant (p-value not below `p.threshold`), as the ratio is then
 #' unstable. Both are `NA` if their denominator is zero.
 #'
@@ -215,6 +215,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #'     [effect-sizes]), describing the reason; empty if there is none.}
 #'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
 #'     X -> M -> Y, which the total effect does not contain (at most 100).}
+#'   \item{`xm.interaction`}{names of the interaction terms of X and M on Y,
+#'     which the effects ignore.}
 #' }
 #'
 #' `coef()` returns a named numeric vector with elements `indirect`,
@@ -297,7 +299,8 @@ summary.rmedsem <- function(object, ...) {
     zlc.method   = if (!is.null(zlc)) zlc_method(object),
     effect.size  = effect.size,
     effect.size.problems = if (is.null(problems)) character(0) else problems,
-    other.routes = object$other.routes
+    other.routes = object$other.routes,
+    xm.interaction = object$xm.interaction
   ), class = "summary.rmedsem")
 }
 
@@ -348,6 +351,8 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
                               "paths from '%s' to '%s' (%s)."),
                         x$vars$med, x$vars$indep, x$vars$dep,
                         format_routes(x$other.routes)), width=80), sep="\n")
+  if (length(x$xm.interaction) > 0)
+    cat_wrapped(xm_note(x), 0)
   if (bayes)
     cat("Posterior means, standard deviations and probabilities of a positive (P(>0))",
         "and negative (P(<0)) effect.\n", sep="\n")
@@ -525,7 +530,8 @@ nobs.rmedsem <- function(object, ...){
 #'   \item{`plot_effect()`}{A bar chart of the indirect, direct and total
 #'     effects (with their signs), with a caption describing the proportion
 #'     of the total effect that is mediated (RIT) where it can be interpreted.
-#'     Not available if the model has other paths from X to Y.}
+#'     Not available if the model has other paths from X to Y or an
+#'     interaction of X and M.}
 #' }
 #' `plot()` calls `plot_coef()` (`type = "coef"`) or `plot_effect()`
 #' (`type = "effect"`).

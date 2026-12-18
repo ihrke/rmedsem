@@ -104,6 +104,8 @@ Bayesian models).}
 \item{\code{other.routes}}{directed paths from X to Y other than X -> Y and
 X -> M -> Y. If there are any, \code{total.effect} contains only the mediator
 M, and RIT is not interpreted. At most 100 are listed.}
+\item{\code{xm.interaction}}{names of the interaction terms of X and M on Y. The
+effects ignore them, and RIT is not interpreted.}
 \item{\code{med.approach}, \code{med.data}, \code{classification}}{the approaches, the
 coefficients and p-values of the paths (\code{moi}: X -> M, \code{dom}: M -> Y,
 \code{doi}: X -> Y) with the threshold \code{sig_thresh}, and the type of mediation

@@ -151,7 +151,7 @@ For Bayesian models, all intervals come from the posterior draws.
 
 | Effect size | Definition | Not interpreted if |
 |:------------|:-----------|:-------------------|
-| `RIT()` | a b / (a b + c) | a b and c have opposite signs, the standardized total effect is below 0.2, or there are other paths from X to Y |
+| `RIT()` | a b / (a b + c) | a b and c have opposite signs, the standardized total effect is small (\|a b + c\| < 0.2), there are other paths from X to Y, or X and M interact |
 | `RID()` | \|a b\| / \|c\| | c is not significant |
 | `Upsilon()` | $a^2 b^2$ from standardized coefficients | the adjusted version is negative |
 

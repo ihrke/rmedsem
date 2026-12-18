@@ -324,7 +324,7 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
 result_fields <- c("package", "standardized", "nobs", "ci.level", "ci.type", "posterior",
                    "vars", "est.methods", "zlc.method", "effect.method", "intervals",
                    "primary", "significant",
-                   "other.routes", "direct.effect", "total.effect", "med.approach",
+                   "other.routes", "xm.interaction", "direct.effect", "total.effect", "med.approach",
                    "med.data", "classification", "moderation", "effect.size", "prior",
                    "nboot", "nboot.requested", "nboot.inadmissible", "mcreps", "ndraws", "seed")
 

@@ -65,7 +65,7 @@ indirectly by X through M, computed from standardized coefficients.}
 \code{summary()} marks them as not interpreted) if they should not be interpreted: RIT if the
 indirect and direct effects have opposite signs, if the standardized total
 effect is small (|total| < 0.2; also for unstandardized results), or if the
-model has other paths from X to Y; RID if the direct effect is not
+model has other paths from X to Y or an interaction of X and M; RID if the direct effect is not
 significant (p-value not below \code{p.threshold}), as the ratio is then
 unstable. Both are \code{NA} if their denominator is zero.
 }

@@ -391,3 +391,22 @@ test_that("covariances of standardized interaction effects agree with defined pa
     }
   }
 })
+
+test_that("results of a model with an X:M interaction carry a note and no RIT", {
+  d <- crossover_data(200)
+  fit <- lavaan::sem("M ~ X\nY ~ M + X + X:M", data = d)
+  expect_warning(out <- rmedsem(fit, "X", "M", "Y", seed = 1), "interaction of 'X' and 'M'")
+  # the original warning is gone once the result is saved
+  f <- tempfile(fileext = ".rds")
+  on.exit(unlink(f))
+  saveRDS(out, f)
+  out <- readRDS(f)
+  expect_identical(out$xm.interaction, "X:M")
+  expect_warning(RIT(out), "interaction of X and M")
+  expect_error(plot(out, type = "effect"), "interaction of 'X' and 'M'")
+  expect_match(plot(out)$labels$caption, "interaction of 'X' and 'M'")
+  s <- summary(out)
+  expect_match(s$effect.size.problems[["RIT"]], "interaction of X and M")
+  expect_output(print(s), "which the effects\\s+ignore")
+  expect_output(print(out), "RIT is not reported: the model has an interaction of X and M")
+})

@@ -9,6 +9,10 @@ plot_effect <- function(res, description=TRUE){
                         "'%s' to '%s' (%s), so the total effect is not a * b + c."),
                  res$vars$indep, res$vars$dep, format_routes(res$other.routes)),
          call.=FALSE)
+  if (length(res$xm.interaction) > 0)
+    stop(sprintf(paste0("The effect plot is not available: the model has an interaction of ",
+                        "'%s' and '%s' on '%s', so the total effect is not a * b + c."),
+                 res$vars$indep, res$vars$med, res$vars$dep), call.=FALSE)
   effs <- data.frame(
     eff=factor(c("indirect", "direct", "total"), levels=c("total", "direct", "indirect")),
     value=c(res[[zlc_method(res)]][["coef"]], res$direct.effect[["coef"]],
@@ -83,7 +87,9 @@ plot_coef <- function(res){
                   caption=if (length(res$other.routes) > 0)
                     sprintf(paste0("Total: a * b + c for '%s' only; the model has other\n",
                                    "paths from '%s' to '%s'."),
-                            res$vars$med, res$vars$indep, res$vars$dep)) +
+                            res$vars$med, res$vars$indep, res$vars$dep)
+                  else if (length(res$xm.interaction) > 0)
+                    paste(strwrap(xm_note(res), width=60), collapse="\n")) +
     ggplot2::theme_minimal() +
     ggplot2::theme(plot.title.position="plot",
                    panel.grid.minor=ggplot2::element_blank(),

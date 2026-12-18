@@ -93,6 +93,8 @@ each of \code{RIT} and \code{RID} that should not be interpreted (see
 \link{effect-sizes}), describing the reason; empty if there is none.}
 \item{\code{other.routes}}{directed paths from X to Y other than X -> Y and
 X -> M -> Y, which the total effect does not contain (at most 100).}
+\item{\code{xm.interaction}}{names of the interaction terms of X and M on Y,
+which the effects ignore.}
 }
 
 \code{coef()} returns a named numeric vector with elements \code{indirect},

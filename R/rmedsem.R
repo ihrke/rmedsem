@@ -84,6 +84,8 @@ utils::globalVariables(c(
 #'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
 #'     X -> M -> Y. If there are any, `total.effect` contains only the mediator
 #'     M, and RIT is not interpreted. At most 100 are listed.}
+#'   \item{`xm.interaction`}{names of the interaction terms of X and M on Y. The
+#'     effects ignore them, and RIT is not interpreted.}
 #'   \item{`med.approach`, `med.data`, `classification`}{the approaches, the
 #'     coefficients and p-values of the paths (`moi`: X -> M, `dom`: M -> Y,
 #'     `doi`: X -> Y) with the threshold `sig_thresh`, and the type of mediation
@@ -327,11 +329,14 @@ rmedsem <- function(mod, indep, med, dep,
   # X can also affect Y through a factor that Y or M is an indicator of
   directed <- rbind(active[, c("lhs", "rhs")], struct$indicators[, c("lhs", "rhs")])
   check_feedback(directed, indep, dep)
-  if (has_xm_interaction(active, indep, med, dep))
-    warning(sprintf(paste0("The model has an interaction of '%s' and '%s' on '%s'. The ",
+  xm <- xm_interaction(active, indep, med, dep)
+  if (length(xm) > 0)
+    warning(sprintf(paste0("The model has an interaction of '%s' and '%s' on '%s' (%s). The ",
                            "effects then depend on the values of '%s' and '%s'; the ",
-                           "reported effects ignore the interaction."),
-                    indep, med, dep, indep, med), call.=FALSE)
+                           "reported effects ignore the interaction, and RIT is not ",
+                           "interpreted."),
+                    indep, med, dep, paste(sprintf("'%s'", xm), collapse=", "),
+                    indep, med), call.=FALSE)
   check_ignored_interactions(active, struct$vars, paths, indep, med, dep, moderator)
   if (!is.null(moderator))
     check_moderator_main(active, paths, moderator)
@@ -426,7 +431,7 @@ rmedsem <- function(mod, indep, med, dep,
                 if (is.null(i)) NA_character_ else i
               }, character(1)),
               significant=significant,
-              other.routes=routes,
+              other.routes=routes, xm.interaction=xm,
               direct.effect=direct, total.effect=total)
   res <- c(res, indirect)
   res$med.approach <- approach

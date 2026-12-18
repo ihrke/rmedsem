@@ -38,7 +38,8 @@ level and whether the effects are standardized.}
 \item{\code{plot_effect()}}{A bar chart of the indirect, direct and total
 effects (with their signs), with a caption describing the proportion
 of the total effect that is mediated (RIT) where it can be interpreted.
-Not available if the model has other paths from X to Y.}
+Not available if the model has other paths from X to Y or an
+interaction of X and M.}
 }
 \code{plot()} calls \code{plot_coef()} (\code{type = "coef"}) or \code{plot_effect()}
 (\code{type = "effect"}).

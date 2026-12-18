@@ -27,9 +27,21 @@ print_header <- function(res){
   if (isTRUE(res$moderation$has.moderator))
     cat(sprintf("Moderator: '%s' (indirect, direct and total effects at %s = 0)\n",
                 res$moderation$moderator, res$moderation$moderator))
+  if (length(res$xm.interaction) > 0)
+    cat_wrapped(xm_note(res), 0)
   cat("\n")
   invisible(NULL)
 }
+
+
+#' Note that the effects ignore an interaction of X and M
+#' @param res an `rmedsem` or `summary.rmedsem` object
+#' @return a string
+#' @noRd
+xm_note <- function(res)
+  sprintf(paste("Note: the model has an interaction of '%s' and '%s' on '%s', which the",
+                "effects ignore; a * b + c is not the total effect."),
+          res$vars$indep, res$vars$med, res$vars$dep)
 
 
 #' Label of the stored intervals, e.g. "95% CI"
@@ -338,7 +350,7 @@ sig_threshold <- function(res){
 #' Check whether an effect size can be interpreted
 #'
 #' RIT is not interpreted as the proportion mediated if the model has other
-#' paths from X to Y, if the total effect is zero, if the indirect and direct
+#' paths from X to Y or an interaction of X and M, if the total effect is zero, if the indirect and direct
 #' effects have opposite signs (competitive mediation: RIT is then not a
 #' proportion), or if the standardized total effect is small
 #' (|total| < 0.2, following Kenny, https://davidakenny.net/cm/mediate.htm;
@@ -356,6 +368,8 @@ effect_size_problem <- function(res, which, digits=3){
   es <- res$effect.size
   if (which == "RIT" && length(res$other.routes) > 0)
     return("the model has other paths from X to Y")
+  if (which == "RIT" && length(res$xm.interaction) > 0)
+    return("the model has an interaction of X and M")
   if (which == "RIT") {
     r <- es$RIT
     if (is.na(r$es))

@@ -342,7 +342,7 @@ ignored_interactions <- function(paths, vars, used, indep, med, dep){
 #' @return `NULL` (invisibly)
 #' @noRd
 check_ignored_interactions <- function(paths, vars, analysed, indep, med, dep, moderator){
-  # X:M has its own warning, see has_xm_interaction()
+  # X:M has its own warning, see xm_interaction()
   used <- c(analysed$rhs, xm_terms(indep, med))
   ign <- ignored_interactions(paths, vars, used, indep, med, dep)
   if (length(ign) > 0)
@@ -397,13 +397,13 @@ xm_terms <- function(indep, med)
   c(mod_c(indep, med), mod_c(med, indep), paste0(indep, med), paste0(med, indep))
 
 
-#' Whether the model has an interaction of X and M on Y
+#' Interaction terms of X and M on Y in the model
 #' @param paths data frame of regression paths with columns `lhs` and `rhs`
 #' @param indep,med,dep names of X, M and Y
-#' @return logical
+#' @return character vector, names of the terms
 #' @noRd
-has_xm_interaction <- function(paths, indep, med, dep)
-  any(xm_terms(indep, med) %in% paths$rhs[paths$lhs == dep])
+xm_interaction <- function(paths, indep, med, dep)
+  intersect(xm_terms(indep, med), paths$rhs[paths$lhs == dep])
 
 
 #' Check the arguments of a test function
