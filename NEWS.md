@@ -104,6 +104,10 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* lavaan and blavaan: if the mediator or the dependent variable is ordered
+  (categorical), a warning says that the paths are effects on its latent
+  response variable. The supported variable types are documented in
+  `?rmedsem` (section 'Variable types') and the README.
 * cSEM: moderated mediation works with interaction terms in cSEM's notation
   (`X.W`); before, the moderator was reported as having no interaction term.
 * Paths of the mediation model that are fixed to a value give a clear error
