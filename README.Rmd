@@ -35,9 +35,16 @@ rmedsem runs a mediation analysis of a structural equation model (SEM). Features
 
 ## Installation
 
+The released version from CRAN:
+
 ```r
-install.packages("rmedsem")     # released version, from CRAN
-pak::pak("ihrke/rmedsem")       # development version, from GitHub
+install.packages("rmedsem")
+```
+
+Or the development version from GitHub:
+
+```r
+pak::pak("ihrke/rmedsem")
 ```
 
 ## Example
@@ -70,7 +77,15 @@ out <- rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell", seed =
 summary(out)
 ```
 
-The indirect effect through self-esteem makes up about `r round(100 * out$effect.size$RIT$es)`% of the total effect (RIT). `print(out)` shows the tests step by step, and `plot(out)` the estimates with their intervals:
+```{r, include=FALSE}
+ci <- confint(out)
+est <- function(effect)
+  sprintf("%.3f, 95%% CI [%.3f, %.3f]", coef(out)[[effect]], ci[effect, 1], ci[effect, 2])
+```
+
+The standardized indirect effect through self-esteem is `r est("indirect")`. The direct effect is small and not significant (`r est("direct")`), so the ratio of the two (RID) is not interpreted. The indirect effect makes up about `r round(100 * out$effect.size$RIT$es)`% of the total effect (RIT). As in any mediation analysis of survey data, the direction of the effects is an assumption of the model.
+
+`print(out)` shows the tests step by step, and `plot(out)` the estimates with their intervals:
 
 ```{r example-plot, echo=FALSE, fig.width=7, fig.height=3.2, out.width="80%", fig.alt="Coefficient plot of the indirect, direct and total effects with 95% intervals"}
 plot(out)
@@ -78,17 +93,17 @@ plot(out)
 
 ### Other estimation packages
 
-Fit the same model with another package; the usage of `rmedsem()` stays the same:
+Fit the same model with one of the other packages; the usage of `rmedsem()` stays the same:
 
 ```r
-fit <- cSEM::csem(mchoice, model)                         # PLS-SEM
-fit <- plssem::pls(model, mchoice, bootstrap = TRUE)      # PLS-SEM
-fit <- modsem::modsem(model, mchoice, method = "lms")     # SEM with latent interactions
+fit_csem   <- cSEM::csem(mchoice, model)                       # PLS-SEM
+fit_plssem <- plssem::pls(model, mchoice, bootstrap = TRUE)    # PLS-SEM
+fit_modsem <- modsem::modsem(model, mchoice, method = "lms")   # SEM with latent interactions
 
 library(blavaan)
-fit <- bsem(model, data = mchoice)                        # Bayesian SEM
+fit_blavaan <- bsem(model, data = mchoice)                     # Bayesian SEM
 
-rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
+rmedsem(fit_csem, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 ```
 
 ## Where to go next

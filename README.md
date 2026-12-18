@@ -29,9 +29,16 @@ Features:
 
 ## Installation
 
+The released version from CRAN:
+
 ``` r
-install.packages("rmedsem")     # released version, from CRAN
-pak::pak("ihrke/rmedsem")       # development version, from GitHub
+install.packages("rmedsem")
+```
+
+Or the development version from GitHub:
+
+``` r
+pak::pak("ihrke/rmedsem")
 ```
 
 ## Example
@@ -71,8 +78,8 @@ summary(out)
 #> Indirect (Sobel)          0.327     0.027  12.132  <0.001  0.274 0.380
 #> Indirect (Delta)          0.327     0.029  11.419  <0.001  0.271 0.384
 #> Indirect (Monte-Carlo)    0.327     0.028  11.499  <0.001  0.272 0.384
-#> Direct                    0.076     0.041           0.065 -0.005 0.157
-#> Total                     0.404     0.032          <0.001  0.340 0.466
+#> Direct                    0.076     0.041   1.845   0.065 -0.005 0.157
+#> Total                     0.404     0.032  12.756  <0.001  0.340 0.466
 #> 
 #> Type of mediation (significant: p < 0.05):
 #>   Baron & Kenny (Iacobucci et al., 2007): complete mediation
@@ -87,26 +94,32 @@ summary(out)
 #>   Upsilon (unadj.) = 0.107
 ```
 
-The indirect effect through self-esteem makes up about 81% of the total
-effect (RIT). `print(out)` shows the tests step by step, and `plot(out)`
-the estimates with their intervals:
+The standardized indirect effect through self-esteem is 0.327, 95% CI
+\[0.272, 0.384\]. The direct effect is small and not significant (0.076,
+95% CI \[-0.005, 0.157\]), so the ratio of the two (RID) is not
+interpreted. The indirect effect makes up about 81% of the total effect
+(RIT). As in any mediation analysis of survey data, the direction of the
+effects is an assumption of the model.
+
+`print(out)` shows the tests step by step, and `plot(out)` the estimates
+with their intervals:
 
 <img src="man/figures/README-example-plot-1.png" alt="Coefficient plot of the indirect, direct and total effects with 95% intervals" width="80%" />
 
 ### Other estimation packages
 
-Fit the same model with another package; the usage of `rmedsem()` stays
-the same:
+Fit the same model with one of the other packages; the usage of
+`rmedsem()` stays the same:
 
 ``` r
-fit <- cSEM::csem(mchoice, model)                         # PLS-SEM
-fit <- plssem::pls(model, mchoice, bootstrap = TRUE)      # PLS-SEM
-fit <- modsem::modsem(model, mchoice, method = "lms")     # SEM with latent interactions
+fit_csem   <- cSEM::csem(mchoice, model)                       # PLS-SEM
+fit_plssem <- plssem::pls(model, mchoice, bootstrap = TRUE)    # PLS-SEM
+fit_modsem <- modsem::modsem(model, mchoice, method = "lms")   # SEM with latent interactions
 
 library(blavaan)
-fit <- bsem(model, data = mchoice)                        # Bayesian SEM
+fit_blavaan <- bsem(model, data = mchoice)                     # Bayesian SEM
 
-rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
+rmedsem(fit_csem, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 ```
 
 ## Where to go next
