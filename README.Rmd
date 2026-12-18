@@ -25,7 +25,7 @@ knitr::opts_chunk$set(
 <!-- badges: end   -->
 
 
-The goal of rmedsem is to conduct a mediation analysis based on a structural equation model (SEM), including observed and/or latent variables as well as combination of observed and latent variables. The package supports: 
+rmedsem conducts mediation analyses based on structural equation models (SEM) with observed variables, latent variables, or both. The package supports: 
 
 - covariance-based SEM estimated with the [lavaan](https://lavaan.ugent.be/) package
 - PLS-SEM estimated using [cSEM](https://cran.r-project.org/package=cSEM) or [plssem](https://cran.r-project.org/package=plssem)
@@ -64,8 +64,8 @@ pak::pak("ihrke/rmedsem")
 
 We start with a simple example using the `hsbdemo` dataset included in `rmedsem`.
 In this model, we include only observed variables and have a simple case in which
-mathematical skills `math` directly affect performance in science-related areas `science`
-and where part of this association is mediated through their ability to `read`.
+mathematical skills `math` predict performance in science-related areas `science`
+directly, and indirectly through the ability to `read`.
 
 ```{asis, echo=TRUE}
 ```mermaid
@@ -76,7 +76,7 @@ graph LR
 ```
 ```
 
-```{r, eval=F,echo=F, warning=F, message=FALSE}
+```{r, eval=FALSE, echo=FALSE}
 mod.txt <- "
   read ~ math
   science ~ read + math
@@ -98,21 +98,20 @@ mod.txt <- "
 
 Once specified, we can use `lavaan` to fit the model using CB-SEM:
 
-```{r, message=F}
+```{r}
 library(lavaan)
 mod <- lavaan::sem(mod.txt, data=rmedsem::hsbdemo)
 ```
 
-We can inspect the estimated coefficients using `lavaan`s methods (`summary()` etc). To run the mediation analysis, we use `rmedsem()` and specify the independent variable (`indep="math"`), the mediator (`med="read"`) and the dependent variable (`dep="science"`). The output is captured in an output object `out` which implements a printing function (`print.rmedsem()`) to show a summary
-of the results:
+We can inspect the estimated coefficients using `lavaan`'s methods (`summary()` etc). To run the mediation analysis, we use `rmedsem()` and specify the independent variable (`indep="math"`), the mediator (`med="read"`) and the dependent variable (`dep="science"`). Printing the result shows the tests step by step. The `seed` makes the Monte-Carlo test reproducible:
 
 ```{r}
 library(rmedsem)
-out <- rmedsem(mod, indep="math", med="read", dep="science")
+out <- rmedsem(mod, indep="math", med="read", dep="science", seed=1)
 print(out)
 ```
 
-The result reports the estimated indirect effect using the Sobel, Delta and Monte-Carlo methods (see [technical details](https://ihrke.github.io/rmedsem/articles/mediation_technical.html)) and also explains the Baron-Kenny procedure in detail.
+The result reports the estimated indirect effect using the Sobel, Delta and Monte-Carlo methods (see [technical details](https://ihrke.github.io/rmedsem/articles/mediation_technical.html)) and the steps of two procedures that determine the type of mediation: the approach of Baron and Kenny, as adapted for SEM by Iacobucci et al. (2007), and the approach of Zhao, Lynch & Chen (2010). Use the argument `approach` to choose one of them, and `standardized=FALSE` for unstandardized effects.
 
 A compact overview of the effects, the type of mediation and the effect sizes is provided by `summary()`:
 
@@ -127,16 +126,12 @@ coef(out)
 confint(out)
 ```
 
-We can switch to an alternative method by Zhao, Lynch & Chen (2010) using the `approach="zlc"` option (here we also switched to standardized coefficients using `standardized=T`): 
-```{r}
-rmedsem(mod, indep="math", med="read", dep="science",
-        standardized=T, approach = "zlc")
-```
+## Latent variables
 
-We can also apply `rmedsem()` to more complex SEM's that contain both latent and
+We can also apply `rmedsem()` to more complex SEMs that contain both latent and
 observed variables:
 
-```{r, warning=F}
+```{r}
 model03 <- "
    Attractive =~ face + sexy
    Appearance =~ body + appear + attract
@@ -149,25 +144,37 @@ model03 <- "
 mod <- sem(model03, data=rmedsem::workout)
 ```
 
-```{r, echo=F}
+```{r workout-model, echo=FALSE}
 semPlot::semPaths(mod)
 ```
-Here, we have latent variables `Appearance`, `Attractiveness`, `Muscle` and `Weight` that measure the motivation of people going to a gym to workout.
+Here, the latent variables `Attractive`, `Appearance`, `Muscle` and `Weight` describe how people who go to a gym see themselves and why they work out.
 
-This model features several complex mediation pathways. We can use `rmedsem()` to investigate
-those one by one. We start by considering the pathway `Attractive` -> `Appearance` -> `Muscle` (the more attractive the person perceives her/himself, the more this will indirectly influence her/him to want to work out more to build up muscles):
+This model contains several mediation pathways, which we can investigate with `rmedsem()` one by one. We start with the pathway `Attractive` -> `Appearance` -> `Muscle`: is perceived attractiveness associated with working out to build up muscles, and does this association run through the concern with one's appearance?
 
 ```{r}
-rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle",
-        approach = c("bk","zlc"))
+rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle", seed=1)
 ```
 
-Similarly, we could investigate the pathway `Attractive` -> `Appearance` -> `Weight` (the more attractive the person perceives her/himself, the more this will indirectly influence her/him to want to work out more to lose weight):
+Similarly, we can investigate the pathway `Attractive` -> `Appearance` -> `Weight` (working out to lose weight), here only with the approach of Zhao, Lynch & Chen:
 
 ```{r}
 rmedsem(mod, indep="Attractive", med="Appearance", dep="Weight",
-        approach = "zlc")
+        approach = "zlc", seed=1)
 ```
 
-Note that these models involve latent variables. It is also possible to use a combination of latent and observed variables and to use [different packages/estimation techniques](https://ihrke.github.io/rmedsem/articles/estimation_methods.html) to fit the models.
+The same function works for models fitted with [other packages and estimation methods](https://ihrke.github.io/rmedsem/articles/estimation_methods.html).
+
+## Choosing and adding tests
+
+The argument `inference` selects the tests of the indirect effect, and `primary` the test that is used to determine the type of mediation and for the total effect:
+
+```{r}
+out <- rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle",
+               inference=c("sobel", "delta"), primary="delta")
+summary(out)
+```
+
+`inference` also accepts user-defined test functions. Models of further packages can be supported by writing a few extractor methods. Both are described in the vignette [Adding a backend and an inference method](https://ihrke.github.io/rmedsem/articles/extending.html).
+
+See the vignette [Methods in rmedsem](https://ihrke.github.io/rmedsem/articles/methods.html) for the assumptions, the decision rules and the interpretation of the effect sizes.
 

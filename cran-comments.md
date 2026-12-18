@@ -1,12 +1,13 @@
 ## Update
 
-This is an update of rmedsem (1.0.0 -> 1.1.0). The main changes are:
+This is an update of rmedsem (1.1.0 -> 1.2.0). The main changes are:
 
-- An extensible S3 method system for printing, a `summary()` method that
-  returns an object, and new `coef()`, `confint()` and `nobs()` methods.
-- Informative argument and model checks in all exported functions.
-- Bug fixes.
-- Merged, more compact help pages and examples for all supported backends.
+- Support for models estimated with the package 'plssem'.
+- The package was restructured: all computations are generic, and support for
+  further estimation packages and further tests can be added by users.
+- Corrections of standard errors, effect sizes and classifications in some
+  models, and more checks of the input models.
+- Two vignettes (statistical methods; extending the package).
 
 See NEWS.md for details.
 

@@ -8,6 +8,7 @@ knitr::opts_chunk$set(
   warning = FALSE, message = FALSE,
   comment = "#>"
 )
+fmt <- function(x) sprintf("%.3f", x)
 ```
 
 It is often of interest to assess whether a mediation effect is invariant across contexts, or
@@ -52,12 +53,12 @@ Mathematically, this model can be specified as
 
 \begin{align*}
 M &= a_0 + a_1 X + a_2 W + a_3 (X \times W) + \varepsilon_M\\
-Y &= b_0 + b_1 M + b_2 X + b_3 (X \times W) + \varepsilon_Y
+Y &= b_0 + b_1 M + b_2 X + b_3 W + b_4 (X \times W) + \varepsilon_Y
 \end{align*}
 
-where $X$ is the independent variable, $Y$ is the dependent variable, $M$ is the mediator, and $W$ is the moderator. The interaction term $X \times W$ is included in the equations for $M$ and $Y$.
+where $X$ is the independent variable, $Y$ is the dependent variable, $M$ is the mediator, and $W$ is the moderator. The moderator and the interaction term $X \times W$ are included in the equations for $M$ and $Y$.
 
-To estimate moderated mediation and mediated moderation with `rmedsem`, we need to specify the model using the [`modsem`](https://modsem.org) package which allows to estimate structural equation models with interaction terms using `lavaan`. We specify and estimate the following model (corresponding to the conceptual model above) using the dataset `rmedsem::mchoice`:
+To estimate moderated mediation and mediated moderation with `rmedsem`, we need to specify the model using the [`modsem`](https://modsem.org) package which estimates structural equation models with latent interaction terms. We specify and estimate the following model (corresponding to the conceptual model above) using the dataset `rmedsem::mchoice`:
 
 
 ```{r}
@@ -83,8 +84,14 @@ In our example, we can test whether the interaction between `OwnLook` and `OwnPe
 
 ```{r}
 library(rmedsem)
-rmedsem(indep="OwnPers:OwnLook", dep="MentWell", med="SelfEst", mod=est)
+med.mod <- rmedsem(indep="OwnPers:OwnLook", dep="MentWell", med="SelfEst", mod=est,
+                   standardized=FALSE, seed=1)
+med.mod
 ```
+
+We use unstandardized effects (`standardized=FALSE`) here, because standardized
+coefficients of interaction terms depend on how a package standardizes them.
+With a `moderator`, as in the next section, this is the default.
 
 
 ## Moderated Mediation
@@ -93,18 +100,41 @@ rmedsem(indep="OwnPers:OwnLook", dep="MentWell", med="SelfEst", mod=est)
 Using the model from the previous example, we test how the indirect path from `OwnLook` to `MentWell` through `SelfEst` depends on `OwnPers`.
 
 ```{r}
-rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est,
-        moderator="OwnPers")
+mod.med <- rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est,
+                   moderator="OwnPers", seed=1)
+mod.med
 ```
 
-In this case the difference between a *moderated mediation* and *mediated moderation* is
-purely semantic. Indeed, the indirect and total moderation effect when interpreted as 
-a moderated mediation is the exact same as the indirect and total effect 
-in the previous example ($.07$ and $.08$).
+### What do the moderation effects mean?
 
-That being said, moderated mediations can be more complex in nature than mediated moderations, 
-where the moderating variable `W` can affect the paths of model differently. Here 
-we can for example see a moderated mediation where `OwnPers` not only affects 
+With the paths $a(w) = a_1 + a_3 w$ from `X` to `M` and $b_1$ from `M` to `Y`, the
+indirect effect at the value $w$ of the moderator is $IE(w) = (a_1 + a_3 w)\, b_1$.
+The output contains
+
+- the indirect, direct and total effects at $w = 0$, which is the mean of the latent
+  moderator `OwnPers`, and
+- the moderation effects, which are the changes of these effects if $w$ increases from
+  0 to 1. For the indirect effect this is $IE(1) - IE(0) = a_3 b_1$, the index of
+  moderated mediation (Hayes, 2015).
+
+In our example, the indirect effect is `r fmt(coef(mod.med)[["indirect"]])` at the mean
+of `OwnPers` and changes by `r fmt(coef(mod.med)[["indirect.moderation"]])` per unit of
+`OwnPers`.
+
+### Relation to mediated moderation
+
+In this case the difference between a *moderated mediation* and *mediated moderation* is
+purely semantic. The indirect and total moderation effects of the moderated mediation
+(`r fmt(coef(mod.med)[["indirect.moderation"]])` and
+`r fmt(coef(mod.med)[["total.moderation"]])`) are the same as the indirect and total
+effects of the interaction term in the mediated moderation
+(`r fmt(coef(med.mod)[["indirect"]])` and `r fmt(coef(med.mod)[["total"]])`).
+
+### Several moderated paths
+
+Moderated mediations can be more complex than mediated moderations, because the
+moderator `W` can affect each path of the model differently. The following model is a
+moderated mediation where `OwnPers` not only affects 
 the path from `OwnLook` to `SelfEst` and `OwnLook` to `MentWell`, but also 
 the path from `SelfEst` to `MentWell`.
 
@@ -129,5 +159,15 @@ and tailor the output accordingly.
 
 ```{r}
 rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est2,
-        moderator="OwnPers")
+        moderator="OwnPers", seed=1)
 ```
+
+Now both paths of the indirect effect are moderated, so that
+$IE(w) = (a_1 + a_3 w)(b_1 + b_5 w)$, where $b_5$ is the coefficient of $M \times W$,
+is not a linear function of $w$. The change $IE(1) - IE(0)$ then applies only to the step from 0 to 1. The
+output also contains the slope of the indirect effect at $w = 0$.
+
+## References
+
+- Hayes, A. F. (2015). An index and test of linear moderated mediation. Multivariate Behavioral Research, 50(1), 1-22.
+- Preacher, K. J., Rucker, D. D., & Hayes, A. F. (2007). Addressing moderated mediation hypotheses: Theory, methods, and prescriptions. Multivariate Behavioral Research, 42(1), 185-227.

@@ -24,12 +24,19 @@ The currently supported estimation methods are:
 - Bayesian SEM estimated using
   [blavaan](https://ecmerkle.github.io/blavaan/index.html)
 
+Models with latent interactions estimated with [modsem](https://modsem.org) are
+described in [this article](moderated_mediation.html).
+
+The argument `seed` of `rmedsem()` makes its own simulations reproducible (the
+Monte-Carlo test, and the bootstrap for cSEM models). Packages that draw bootstrap or
+posterior samples when the model is fitted need their own seed.
+
 
 ## Lavaan
 
 ### Example 1 (lavaan)
 
-```{r, message=F}
+```{r, message=FALSE}
 library(lavaan)
 library(rmedsem)
 
@@ -38,9 +45,7 @@ read ~ math
 science ~ read + math
 "
 mod <- lavaan::sem(mod.txt, data=rmedsem::hsbdemo)
-out <- rmedsem(mod, indep="math", med="read", dep="science", 
-               standardized=T, mcreps=5000,
-               approach = c("bk","zlc"))
+out <- rmedsem(mod, indep="math", med="read", dep="science", seed=1)
 print(out)
 ```
 
@@ -58,9 +63,7 @@ model02 <- "
     dem65 ~ ind60 + dem60
 "
 mod <- sem(model02, data=lavaan::PoliticalDemocracy)
-out <- rmedsem(mod, indep="ind60", med="dem60", dep="dem65",
-               standardized=T, mcreps=5000,
-               approach = c("bk","zlc"))
+out <- rmedsem(mod, indep="ind60", med="dem60", dep="dem65", seed=1)
 print(out)
 ```
 
@@ -78,32 +81,38 @@ model03 <- "
    Weight ~ Appearance + Attractive + age
 "
 mod <- sem(model03, data=rmedsem::workout)
-rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle",
-       standardized=T, mcreps=5000,
-       approach = c("bk","zlc"))
+rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle", seed=1)
 ```
 
 ```{r}
-rmedsem(mod, indep="Attractive", med="Appearance", dep="Weight",
-        standardized=T, mcreps=5000,
-        approach = c("bk","zlc"))
+rmedsem(mod, indep="Attractive", med="Appearance", dep="Weight", seed=1)
 ```
 
 ```{r}
-rmedsem(mod, indep="age", med="Appearance", dep="Muscle",
-        standardized=T, mcreps=5000,
-        approach = c("bk","zlc"))
+rmedsem(mod, indep="age", med="Appearance", dep="Muscle", seed=1)
 ```
 
 ```{r}
-rmedsem(mod, indep="age", med="Appearance", dep="Weight",
-        standardized=T, mcreps=5000,
-        approach = c("bk","zlc"))
+rmedsem(mod, indep="age", med="Appearance", dep="Weight", seed=1)
+```
+
+
+### Bootstrap (lavaan)
+
+For models fitted with `se = "bootstrap"`, the bootstrap samples of `lavaan` are used
+instead of the Monte-Carlo test:
+
+```{r}
+mod <- sem(mod.txt, data=rmedsem::hsbdemo, se="bootstrap", bootstrap=500, iseed=1)
+rmedsem(mod, indep="math", med="read", dep="science")
 ```
 
 
 ## cSEM
 
+`rmedsem()` draws the bootstrap samples for models estimated with `cSEM`, so the model
+does not have to be fitted with `.resample_method = "bootstrap"`. The number of samples
+is set with `nbootstrap` (default 1000).
 
 ### Example 1 (cSEM)
 
@@ -121,16 +130,19 @@ Science =~ science
 Read ~ Math
 Science ~ Read + Math
 "
-mod <- cSEM::csem(.model=mod.txt, .data=rmedsem::hsbdemo,
-                 .resample_method = "bootstrap", .R = 200)
-rmedsem(mod, indep="Math", med="Read", dep="Science", 
-        approach = c("bk", "zlc"))
+mod <- cSEM::csem(.model=mod.txt, .data=rmedsem::hsbdemo)
+rmedsem(mod, indep="Math", med="Read", dep="Science", seed=1)
 ```
 
 
 ### Example 2 (cSEM)
 
-```{r}
+By default, `cSEM` corrects the estimates for attenuation (consistent PLS). In small
+samples, this often gives inadmissible solutions for some of the bootstrap samples,
+e.g. loadings larger than 1. `cSEM` drops these samples, and `rmedsem()` gives a
+warning if fewer than 90% of the samples are left:
+
+```{r, warning=TRUE}
 model02 <- "
   # measurement model
     ind60 =~ x1 + x2 + x3
@@ -140,14 +152,20 @@ model02 <- "
     dem60 ~ ind60
     dem65 ~ ind60 + dem60
 "
-mod <- cSEM::csem(.model=model02, .data=lavaan::PoliticalDemocracy,
-                  .resample_method = "bootstrap", .R = 200)
-rmedsem(mod, indep="ind60", med="dem60", dep="dem65",
-        approach = c("bk","zlc"))
+mod <- cSEM::csem(.model=model02, .data=lavaan::PoliticalDemocracy)
+rmedsem(mod, indep="ind60", med="dem60", dep="dem65", seed=1)
 ```
 
 
-### Example 3 (cSEM) 
+The remaining samples are a selection, and the bootstrap standard errors and
+intervals should not be trusted if many samples are missing. The problem does not occur
+for standard PLS estimates (`.disattenuate = FALSE`), which are however attenuated by
+measurement error.
+
+
+### Example 3 (cSEM)
+
+Here, we use standard PLS estimates:
 
 ```{r}
 model03 <- "
@@ -160,10 +178,9 @@ model03 <- "
    Muscle ~ Appearance + Attractive + Age
    Weight ~ Appearance + Attractive + Age
 "
-mod <- cSEM::csem(.model=model03, .data=na.omit(rmedsem::workout), 
-                  .resample_method = "bootstrap", .R = 200)
-rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle",
-        approach = c("bk","zlc"))
+mod <- cSEM::csem(.model=model03, .data=na.omit(rmedsem::workout),
+                  .disattenuate = FALSE)
+rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle", seed=1)
 ```
 
 
@@ -179,7 +196,7 @@ samples of plssem. The number of bootstrap samples is set with `boot.R`, and
 
 ### Example 1 (plssem)
 
-```{r, message=F}
+```{r, message=FALSE}
 library(plssem)
 
 model.pls <- "
@@ -199,7 +216,7 @@ rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 The interaction term of a latent interaction model can be used as the
 independent variable:
 
-```{r, message=F}
+```{r, message=FALSE}
 model.int <- "
   OwnLook  =~ smv_attr_face + smv_attr_body + smv_sexy
   OwnPers  =~ smv_kind + smv_caring + smv_understanding +
@@ -220,7 +237,7 @@ rmedsem(fit.int, indep = "OwnPers:OwnLook", med = "SelfEst", dep = "MentWell")
 
 ### Example 1 (blavaan)
 
-```{r, message=F}
+```{r, message=FALSE}
 library(blavaan)
 library(rmedsem)
 
@@ -230,9 +247,9 @@ science ~ read + math
 "
 mod <- bsem(mod.txt, data=rmedsem::hsbdemo, 
             n.chains=3, burnin=500, sample=500, 
-            bcontrol = list(cores = 3))
-out <- rmedsem(mod, indep="math", med="read", dep="science",
-               approach = c("bk","zlc"))
+            seed=1,
+            bcontrol = list(cores = 3, refresh = 0))
+out <- rmedsem(mod, indep="math", med="read", dep="science")
 print(out)
 ```
 
@@ -240,14 +257,14 @@ By default, the credible intervals are equal-tailed intervals. Highest density
 intervals (HDI) can be requested with `hdi = TRUE` (requires the
 [HDInterval](https://cran.r-project.org/package=HDInterval) package):
 
-```{r, message=F}
+```{r, message=FALSE}
 out.hdi <- rmedsem(mod, indep="math", med="read", dep="science", hdi=TRUE)
 summary(out.hdi)
 ```
 
 ### Example 2 (blavaan)
 
-```{r, message=F}
+```{r, message=FALSE}
 model02 <- "
  # measurement model
    ind60 =~ x1 + x2 + x3
@@ -257,9 +274,10 @@ model02 <- "
    dem60 ~ ind60
    dem65 ~ ind60 + dem60
 "
-mod <- bsem(model02, data=lavaan::PoliticalDemocracy, std.lv=T,
-           meanstructure=T, n.chains=3,
-           save.lvs=T, burnin=1000, sample=1000, bcontrol = list(cores = 3))
-rmedsem(mod,  indep="ind60", med="dem60", dep="dem65")
+mod <- bsem(model02, data=lavaan::PoliticalDemocracy, std.lv=TRUE,
+            meanstructure=TRUE, n.chains=3, save.lvs=TRUE,
+            burnin=1000, sample=1000, seed=1,
+            bcontrol = list(cores = 3, refresh = 0))
+rmedsem(mod, indep="ind60", med="dem60", dep="dem65")
 ```
 

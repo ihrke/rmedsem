@@ -24,7 +24,7 @@ mod.txt <- "
   science ~ read + math
 "
 mod <- lavaan::sem(mod.txt, data = hsbdemo)
-out <- rmedsem(mod, indep = "math", med = "read", dep = "science")
+out <- rmedsem(mod, indep = "math", med = "read", dep = "science", seed = 1)
 ```
 
 ## Detailed output and compact summary
@@ -69,8 +69,9 @@ The indirect effect is estimated with several methods (here Sobel, Delta and
 Monte-Carlo). They share the same point estimate but differ in their standard
 errors and intervals. By default, `coef()` and `confint()` use the method that
 also underlies the Zhao, Lynch & Chen approach (Monte-Carlo for `lavaan` and
-`modsem`, bootstrap for `cSEM`, and the posterior for `blavaan`). Use the
-`method` argument to choose a different one:
+`modsem`, bootstrap for `cSEM`, `plssem` and `lavaan` models fitted with bootstrap,
+and the posterior for `blavaan`; it can be changed with the argument `primary` of
+`rmedsem()`). Use the `method` argument to choose a different one:
 
 ```{r}
 confint(out, parm = "indirect", method = "sobel")
@@ -81,7 +82,7 @@ The level of all intervals is set when calling `rmedsem()` with the
 
 ```{r}
 out90 <- rmedsem(mod, indep = "math", med = "read", dep = "science",
-                 ci.two.tailed = 0.90)
+                 ci.two.tailed = 0.90, seed = 1)
 confint(out90)
 ```
 
@@ -91,6 +92,9 @@ as a data frame:
 ```{r}
 as.data.frame(out)
 ```
+
+For moderated mediation, `summary()`, `coef()`, `confint()` and `as.data.frame()` also
+contain the moderation effects.
 
 ## Effect sizes
 
