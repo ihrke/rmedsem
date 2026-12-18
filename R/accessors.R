@@ -4,10 +4,13 @@
 #'
 #' \describe{
 #'   \item{`RIT()`}{Ratio of the indirect to the total effect,
-#'     |indirect| / |total|, i.e., the proportion of the total effect that is
-#'     mediated. Following Kenny (see \url{https://davidakenny.net/cm/mediate.htm}),
-#'     it should only be interpreted if the total effect is not too small
-#'     (|total| >= 0.2 for standardized coefficients).}
+#'     indirect / total, i.e., the proportion of the total effect that is
+#'     mediated. It is a proportion only if the indirect and direct effects
+#'     have the same sign; with opposite signs (competitive mediation), it can
+#'     be negative or larger than 1. Following Kenny (see
+#'     \url{https://davidakenny.net/cm/mediate.htm}), it should only be
+#'     interpreted if the standardized total effect is not too small
+#'     (|total| >= 0.2).}
 #'   \item{`RID()`}{Ratio of the indirect to the direct effect,
 #'     |indirect| / |direct|.}
 #'   \item{`Upsilon()`}{The Upsilon effect size (Lachowicz, Preacher & Kelley,
@@ -15,11 +18,12 @@
 #'     indirectly by X through M, computed from standardized coefficients.}
 #' }
 #' `RIT()` and `RID()` give a warning (and the printed output of [rmedsem()]
-#' does not report them) if they should not be interpreted: RIT if the total
-#' effect is small (|total| < 0.2), RID if the direct effect is not
+#' does not report them) if they should not be interpreted: RIT if the
+#' indirect and direct effects have opposite signs, if the standardized total
+#' effect is small (|total| < 0.2; also for unstandardized results), or if the
+#' model has other paths from X to Y; RID if the direct effect is not
 #' significant (p-value not below `p.threshold`), as the ratio is then
-#' unstable. Both also warn if the indirect effect is larger than the total
-#' effect.
+#' unstable. Both are `NA` if their denominator is zero.
 #'
 #' @param res an `rmedsem` object
 #' @param adjusted logical; if `TRUE` (default), return the bias-adjusted
@@ -71,9 +75,6 @@ RIT.default <- function(res, ...) {
 RIT.rmedsem <- function(res, ...) {
   if(is.null(res$effect.size$RIT))
     stop("RIT was not computed. Re-run rmedsem() with effect.size including 'RIT'.")
-  if(with(res$effect.size$RIT, ind_eff>tot_eff)){
-    warning("Indirect effect is larger than total effect! RIT should not be interpreted")
-  }
   problem <- effect_size_problem(res, "RIT")
   if (!is.null(problem))
     warning(sprintf("RIT should not be interpreted: %s.", problem), call.=FALSE)
@@ -92,11 +93,6 @@ RID.default <- function(res, ...) {
 RID.rmedsem <- function(res, ...) {
   if(is.null(res$effect.size$RID))
     stop("RID was not computed. Re-run rmedsem() with effect.size including 'RID'.")
-  if(is.null(res$effect.size$RIT)){
-    warning("RIT was not computed, cannot check if indirect > total effect.")
-  } else if(res$effect.size$RID$ind_eff>res$effect.size$RIT$tot_eff){
-    warning("Indirect effect is larger than total effect! RID should not be interpreted")
-  }
   problem <- effect_size_problem(res, "RID")
   if (!is.null(problem))
     warning(sprintf("RID should not be interpreted: %s.", problem), call.=FALSE)
@@ -433,9 +429,10 @@ nobs.rmedsem <- function(object, ...){
 #'   \item{`plot_coef()`}{A coefficient plot of the indirect effect (for each
 #'     estimation method), the direct effect and the total effect, with their
 #'     confidence (or credible) intervals.}
-#'   \item{`plot_effect()`}{A pie chart of the (absolute) indirect and direct
-#'     effects, i.e., the proportion of the total effect that is mediated.
-#'     Requires the effect sizes `"RIT"` and `"RID"`.}
+#'   \item{`plot_effect()`}{A bar chart of the indirect, direct and total
+#'     effects (with their signs), with a caption describing the proportion
+#'     of the total effect that is mediated (RIT) where it can be interpreted.
+#'     Not available if the model has other paths from X to Y.}
 #' }
 #' `plot()` calls `plot_coef()` (`type = "coef"`) or `plot_effect()`
 #' (`type = "effect"`).

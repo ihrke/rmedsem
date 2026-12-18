@@ -199,7 +199,7 @@ test_that("summary and plot_effect flag effect sizes that should not be interpre
   expect_lte(max(nchar(output)), 80)
 
   p <- plot_effect(out)
-  expect_match(p$labels$caption, "should not be interpreted")
+  expect_match(p$labels$caption, "is not interpreted")
   expect_false(grepl("is\\smediated\\sby", p$labels$caption))
 
   ok <- fake_rmedsem()

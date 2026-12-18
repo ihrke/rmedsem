@@ -374,8 +374,13 @@ rmedsem <- function(mod, indep, med, dep,
     else
       ups <- if (est$standardized) est else path_estimates(mod, ab, TRUE, ...)
   }
+  # RIT is only interpreted if the standardized total effect is large enough
+  tot.std <- NULL
+  if ("RIT" %in% effect.size)
+    tot.std <- if (est$standardized) indirect[[zlc.method]][["coef"]] + direct[["coef"]]
+               else standardized_total(mod, paths, ...)
   res$effect.size <- effect_sizes(effect.size, indirect[[zlc.method]][["coef"]],
-                                  direct[["coef"]], ups, level, hdi)
+                                  direct[["coef"]], ups, level, hdi, tot.std)
 
   res$prior <- est$prior
   if ("boot" %in% names(methods))
@@ -524,6 +529,23 @@ moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, le
 }
 
 
+#' Standardized total effect a * b + c
+#'
+#' @param mod the fitted model
+#' @param paths the result of `mediation_paths()`
+#' @param ... passed to `path_estimates()`
+#' @return the standardized total effect, or `NA` if the backend does not
+#'   provide standardized estimates
+#' @noRd
+standardized_total <- function(mod, paths, ...){
+  abc <- paths[paths$role %in% c("a", "b", "c"), ]
+  s <- tryCatch(path_estimates(mod, abc, TRUE, ...), error=function(e) NULL)
+  if (is.null(s) || !isTRUE(s$standardized))
+    return(NA_real_)
+  s$coef[["a"]] * s$coef[["b"]] + s$coef[["c"]]
+}
+
+
 #' Effect sizes of the mediation effect
 #'
 #' @param which the requested effect sizes, a subset of
@@ -534,17 +556,20 @@ moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, le
 #'   posterior draws with columns `a` and `b`
 #' @param level interval level (posterior draws only)
 #' @param hdi logical, highest density interval (posterior draws only)
-#' @return a list with (a subset of) elements `RIT`, `RID` and `upsilon`
+#' @param tot.std the standardized total effect (`NA` if not available), used
+#'   to decide whether RIT is interpreted
+#' @return a list with (a subset of) elements `RIT`, `RID` and `upsilon`.
+#'   RIT is the signed ratio ind / (ind + dir), RID the ratio |ind| / |dir|;
+#'   both are `NA` if the denominator is zero.
 #' @noRd
-effect_sizes <- function(which, ind, dir, ups, level, hdi){
+effect_sizes <- function(which, ind, dir, ups, level, hdi, tot.std = NULL){
   es <- list()
-  ind_eff <- abs(ind)
-  tot_eff <- abs(ind + dir)
-  dir_eff <- abs(dir)
+  ratio <- function(x, y) if (isTRUE(y != 0)) x/y else NA_real_
   if ("RIT" %in% which)
-    es$RIT <- list(es=ind_eff/tot_eff, ind_eff=ind_eff, tot_eff=tot_eff)
+    es$RIT <- list(es=ratio(ind, ind + dir), ind_eff=ind, tot_eff=ind + dir,
+                   tot_eff_std=if (is.null(tot.std)) NA_real_ else tot.std)
   if ("RID" %in% which)
-    es$RID <- list(es=ind_eff/dir_eff, ind_eff=ind_eff, dir_eff=dir_eff)
+    es$RID <- list(es=ratio(abs(ind), abs(dir)), ind_eff=abs(ind), dir_eff=abs(dir))
   if ("upsilon" %in% which) {
     if (is.matrix(ups)) {
       a <- ups[, "a"]

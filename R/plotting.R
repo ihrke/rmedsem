@@ -4,55 +4,48 @@ plot_effect <- function(res, description=TRUE){
   if (!inherits(res, "rmedsem"))
     stop("'res' must be an 'rmedsem' object.")
   check_flag(description, "description")
-  if (is.null(res$effect.size$RIT) || is.null(res$effect.size$RID))
-    stop("Both RIT and RID effect sizes are required. Re-run rmedsem() with effect.size = c('RIT', 'RID').")
   if (length(res$other.routes) > 0)
     stop(sprintf(paste0("The effect plot is not available: the model has other paths from ",
                         "'%s' to '%s' (%s), so the total effect is not a * b + c."),
                  res$vars$indep, res$vars$dep, paste(res$other.routes, collapse=", ")),
          call.=FALSE)
-  es <- res$effect.size
-  if(es$RIT$tot_eff<es$RIT$ind_eff){
-    warning("Total effect is smaller than indirect effect!\nEffect sizes should not be interpreted.")
-  }
   effs <- data.frame(
-    eff=c("indirect", "direct"), #"total"),
-    value=c(es$RIT$ind_eff, es$RID$dir_eff) #, es$RIT$tot_eff)
-  )
-
-  effs <- effs[order(effs$eff, decreasing=TRUE), ]
-  effs$ypos <- cumsum(effs$value) - 0.5*effs$value
+    eff=factor(c("indirect", "direct", "total"), levels=c("total", "direct", "indirect")),
+    value=c(res[[zlc_method(res)]][["coef"]], res$direct.effect[["coef"]],
+            res$total.effect[["coef"]]))
 
   # wrap long texts so that they fit into small figures
   wrap <- function(txt, width) paste(strwrap(txt, width=width), collapse="\n")
-  descr.label <- ""
-  if(description){
+  descr.label <- NULL
+  if (description && !is.null(res$effect.size$RIT)) {
     problem <- effect_size_problem(res, "RIT")
     descr.label <- wrap(
       if (is.null(problem))
-        sprintf("Total effect = %.3f. That means %.1f%% of the total effect of '%s' on '%s' is mediated by '%s'.",
-                es$RIT$tot_eff, 100*es$RIT$ind_eff/es$RIT$tot_eff,
-                res$vars$indep, res$vars$dep, res$vars$med)
+        sprintf("%.1f%% of the total effect of '%s' on '%s' is mediated by '%s' (RIT).",
+                100*res$effect.size$RIT$es, res$vars$indep, res$vars$dep, res$vars$med)
       else
-        sprintf("Total effect = %.3f. The proportion mediated should not be interpreted: %s.",
-                es$RIT$tot_eff, problem),
-      width=45)
+        sprintf("The proportion mediated (RIT) is not interpreted: %s.", problem),
+      width=60)
   }
 
-  ggplot2::ggplot(effs, ggplot2::aes(x="", y=value, fill=eff)) +
-    ggplot2::geom_bar(stat="identity", width=1, color="white") +
-    ggplot2::coord_polar("y", start=0)+
-    ggplot2::theme_void()+
-    ggplot2::guides(fill="none")+
-    ggplot2::geom_text(ggplot2::aes(y = ypos, label = sprintf("%.3f\n%s",value,eff)),
-                       color = "white", size=4.5)+
-    ggplot2::scale_fill_brewer(palette="Set1")+
-    ggplot2::labs(title=wrap(sprintf("Effect sizes for '%s' on '%s' via '%s'",
+  # colour-blind safe colours (Okabe-Ito)
+  ggplot2::ggplot(effs, ggplot2::aes(x=value, y=eff, fill=eff)) +
+    ggplot2::geom_col(width=0.6) +
+    ggplot2::geom_vline(xintercept=0) +
+    ggplot2::geom_text(ggplot2::aes(label=sprintf("%.3f", value),
+                                    hjust=ifelse(value >= 0, -0.15, 1.15))) +
+    ggplot2::scale_x_continuous(expand=ggplot2::expansion(mult=0.25)) +
+    ggplot2::scale_fill_manual(values=c(indirect="#0072B2", direct="#E69F00",
+                                        total="#009E73"), guide="none") +
+    ggplot2::labs(title=wrap(sprintf("Effects of '%s' on '%s' via '%s'",
                                      res$vars$indep, res$vars$dep, res$vars$med),
-                             width=35),
-                  subtitle=sprintf("Estimation: %s", res$package),
-                    caption=descr.label)+
-    ggplot2::theme(plot.caption = ggplot2::element_text(hjust = 0))
+                             width=45),
+                  subtitle=sprintf("Estimation: %s (%s)", res$package,
+                                   if (isTRUE(res$standardized)) "standardized"
+                                   else "unstandardized"),
+                  x="Effect", y=NULL, caption=descr.label) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(plot.caption=ggplot2::element_text(hjust=0))
 }
 
 #' @rdname plot.rmedsem

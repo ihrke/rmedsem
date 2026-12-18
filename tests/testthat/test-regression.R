@@ -84,6 +84,11 @@ for (name in names(regression_cases)) {
     for (el in setdiff(ref$est.methods, c(stochastic[[name]], changed[[name]])))
       expect_close(new[[el]], ref[[el]], tol, el)
     expect_close(new$direct.effect, ref$direct.effect, tol, "direct.effect")
+    # RIT was |ind| / |ind + dir| in 1.1.1; it is signed and stores the
+    # standardized total effect since 1.2.0
+    if (!is.null(new$effect.size$RIT))
+      new$effect.size$RIT <- with(new$effect.size$RIT,
+                                  list(es=abs(es), ind_eff=abs(ind_eff), tot_eff=abs(tot_eff)))
     expect_close(new$effect.size, ref$effect.size, tol, "effect.size")
     if (!is.null(ref$med.data)) {
       expect_close(new$med.data, ref$med.data, tol, "med.data")

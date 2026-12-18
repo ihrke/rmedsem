@@ -80,8 +80,8 @@ test_that("lavaan: RIT and RID are computed and sensible", {
   expect_equal(rit$es, rit$ind_eff / rit$tot_eff, tolerance = 1e-10)
   # RID = ind / dir
   expect_equal(rid$es, rid$ind_eff / rid$dir_eff, tolerance = 1e-10)
-  # ind_eff should be same in both
-  expect_equal(rit$ind_eff, rid$ind_eff)
+  # ind_eff should be same in both (RID uses absolute values)
+  expect_equal(abs(rit$ind_eff), rid$ind_eff)
   # tot = ind + dir
   expect_equal(rit$tot_eff, rit$ind_eff + rid$dir_eff, tolerance = 1e-10)
 })

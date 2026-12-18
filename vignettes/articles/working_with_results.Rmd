@@ -106,7 +106,7 @@ Upsilon(out, adjusted = FALSE)
 ## Plots
 
 `plot()` shows a coefficient plot of the indirect (for each method), direct
-and total effects, or a pie chart of the indirect and direct effects:
+and total effects, or a bar chart of the indirect, direct and total effects:
 
 ```{r, fig.width=7, fig.height=4}
 plot(out)

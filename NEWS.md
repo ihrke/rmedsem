@@ -47,6 +47,20 @@ the comments of the editor of the Journal of Statistical Software.
   paths are stored in the new element `other.routes`; RIT is then not
   interpreted, `summary()` labels the total effect, and the effect plot is
   not available.
+* RIT is the signed ratio indirect / (indirect + direct) (before: the ratio
+  of the absolute values). It is not interpreted (printed output, `summary()`,
+  warning of `RIT()`) if the indirect and direct effects have opposite signs
+  (competitive mediation), where it is not a proportion of the total effect.
+  The rule that RIT is not interpreted for a total effect below 0.2 uses the
+  standardized total effect also for unstandardized results, so that it does
+  not depend on the units of X and Y. RIT and RID are `NA` (not `Inf` or
+  `NaN`) if their denominator is zero.
+* `plot(type = "effect")` is a bar chart of the indirect, direct and total
+  effects with their signs, in colour-blind safe colours (before: a pie
+  chart of the absolute indirect and direct effects, which could contradict
+  its caption for effects with opposite signs). It no longer requires the
+  effect sizes RIT and RID; the caption reports RIT only where it can be
+  interpreted.
 * All Monte-Carlo results of one analysis (indirect, total and moderation
   effects) are computed from the same Monte-Carlo draws.
   `med_test_montecarlo()` has a new argument `theta` for draws made

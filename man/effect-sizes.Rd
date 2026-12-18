@@ -48,10 +48,13 @@ Extract the effect sizes computed by \code{\link[=rmedsem]{rmedsem()}} (argument
 \details{
 \describe{
 \item{\code{RIT()}}{Ratio of the indirect to the total effect,
-|indirect| / |total|, i.e., the proportion of the total effect that is
-mediated. Following Kenny (see \url{https://davidakenny.net/cm/mediate.htm}),
-it should only be interpreted if the total effect is not too small
-(|total| >= 0.2 for standardized coefficients).}
+indirect / total, i.e., the proportion of the total effect that is
+mediated. It is a proportion only if the indirect and direct effects
+have the same sign; with opposite signs (competitive mediation), it can
+be negative or larger than 1. Following Kenny (see
+\url{https://davidakenny.net/cm/mediate.htm}), it should only be
+interpreted if the standardized total effect is not too small
+(|total| >= 0.2).}
 \item{\code{RID()}}{Ratio of the indirect to the direct effect,
 |indirect| / |direct|.}
 \item{\code{Upsilon()}}{The Upsilon effect size (Lachowicz, Preacher & Kelley,
@@ -59,11 +62,12 @@ it should only be interpreted if the total effect is not too small
 indirectly by X through M, computed from standardized coefficients.}
 }
 \code{RIT()} and \code{RID()} give a warning (and the printed output of \code{\link[=rmedsem]{rmedsem()}}
-does not report them) if they should not be interpreted: RIT if the total
-effect is small (|total| < 0.2), RID if the direct effect is not
+does not report them) if they should not be interpreted: RIT if the
+indirect and direct effects have opposite signs, if the standardized total
+effect is small (|total| < 0.2; also for unstandardized results), or if the
+model has other paths from X to Y; RID if the direct effect is not
 significant (p-value not below \code{p.threshold}), as the ratio is then
-unstable. Both also warn if the indirect effect is larger than the total
-effect.
+unstable. Both are \code{NA} if their denominator is zero.
 }
 \examples{
 mod.txt <- "

@@ -222,10 +222,15 @@ sig_threshold <- function(res){
 
 #' Check whether an effect size can be interpreted
 #'
-#' RIT is not interpreted if the total effect is small (|total| < 0.2,
-#' following Kenny, https://davidakenny.net/cm/mediate.htm), RID is not
-#' interpreted if the direct effect is not significant, as the ratio is then
-#' unstable.
+#' RIT is not interpreted as the proportion mediated if the model has other
+#' paths from X to Y, if the total effect is zero, if the indirect and direct
+#' effects have opposite signs (competitive mediation: RIT is then not a
+#' proportion), or if the standardized total effect is small
+#' (|total| < 0.2, following Kenny, https://davidakenny.net/cm/mediate.htm;
+#' the standardized total effect is used also for unstandardized results, so
+#' that the rule does not depend on the units of X and Y). RID is not
+#' interpreted if the direct effect is zero or not significant, as the ratio
+#' is then unstable.
 #' @param res an `rmedsem` object
 #' @param which `"RIT"` or `"RID"`
 #' @return `NULL` if the effect size can be interpreted, otherwise a short
@@ -236,9 +241,20 @@ effect_size_problem <- function(res, which){
   if (which == "RIT" && length(res$other.routes) > 0)
     return("the model has other paths from X to Y")
   if (which == "RIT") {
-    if (abs(es$RIT$tot_eff) < 0.2)
-      return(sprintf("total effect %5.3f is too small (< 0.2)", es$RIT$tot_eff))
+    r <- es$RIT
+    if (is.na(r$es))
+      return("the total effect is zero")
+    dir <- r$tot_eff - r$ind_eff
+    if (sign(r$ind_eff) * sign(dir) < 0)
+      return("indirect and direct effects have opposite signs")
+    # objects of earlier versions have no standardized total effect
+    tot.std <- if (is.null(r$tot_eff_std)) r$tot_eff else r$tot_eff_std
+    if (!is.na(tot.std) && abs(tot.std) < 0.2)
+      return(sprintf("%stotal effect %5.3f is too small (< 0.2)",
+                     if (isTRUE(res$standardized)) "" else "standardized ", tot.std))
   } else if (which == "RID") {
+    if (is.na(es$RID$es))
+      return("the direct effect is zero")
     pval <- res$direct.effect[["pval"]]
     if (!isTRUE(pval < sig_threshold(res)))
       return(sprintf("direct effect %5.3f is not significant (p = %5.3f)",
@@ -263,11 +279,6 @@ print_effectsize <- function(res, digits=3, indent=3){
   if(length(es)>0){
     cat("Effect sizes\n")
   }
-  if("RIT" %in% names(es) && es$RIT$tot_eff < es$RIT$ind_eff){
-    cat(sprintf("%sWARNING: Total effect is smaller than indirect effect!\n", indstr))
-    cat(sprintf("%s         Effect sizes should not be interpreted.\n", indstr))
-  }
-
   if("RIT" %in% names(es)){
     cat(sprintf("%sRIT = (Indirect effect / Total effect)\n", indstr))
     problem <- effect_size_problem(res, "RIT")
