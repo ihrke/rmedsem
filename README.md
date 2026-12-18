@@ -12,19 +12,18 @@ status](https://www.r-pkg.org/badges/version/rmedsem)](https://CRAN.R-project.or
 [![pkgdown](https://github.com/ihrke/rmedsem/actions/workflows/pkgdown.yaml/badge.svg)](https://ihrke.github.io/rmedsem/)
 <!-- badges: end   -->
 
-rmedsem runs a complete mediation analysis of a structural equation
-model (SEM) that you have already fitted, with a single function call.
+rmedsem runs a mediation analysis of a structural equation model (SEM).
+Features:
 
-- **Latent variables**, which account for measurement error, as well as
-  observed variables
-- **One call for many estimators**: covariance-based SEM
+- **Latent variables** as well as observed variables
+- **Multiple estimators/packages**: covariance-based SEM
   ([lavaan](https://lavaan.ugent.be/)), PLS-SEM
   ([cSEM](https://cran.r-project.org/package=cSEM),
   [plssem](https://cran.r-project.org/package=plssem)), Bayesian SEM
   ([blavaan](https://cran.r-project.org/package=blavaan)) and latent
   interactions ([modsem](https://modsem.org))
-- **Tests of the indirect effect**: Sobel, delta, Monte-Carlo, bootstrap
-  or posterior, with the type of mediation and effect sizes
+- **Multiple Tests of the indirect effect**: Sobel, delta, Monte-Carlo,
+  bootstrap or posterior, with the type of mediation and effect sizes
 - **Moderated mediation** and mediated moderation
 - **Extensible** with further tests and estimation packages
 
@@ -94,10 +93,10 @@ the estimates with their intervals:
 
 <img src="man/figures/README-example-plot-1.png" alt="Coefficient plot of the indirect, direct and total effects with 95% intervals" width="80%" />
 
-### Same call, other estimators
+### Other estimation packages
 
-Fit the same model with another package, and the call of `rmedsem()`
-stays the same:
+Fit the same model with another package, usage of `rmedsem()` stays the
+same:
 
 ``` r
 fit <- cSEM::csem(mchoice, model)                         # PLS-SEM
@@ -112,8 +111,7 @@ rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 
 ## Where to go next
 
-- [Get started](https://ihrke.github.io/rmedsem/articles/rmedsem.html):
-  a first analysis step by step, and the main options
+- [Get started](https://ihrke.github.io/rmedsem/articles/rmedsem.html)
 - [Estimation
   methods](https://ihrke.github.io/rmedsem/articles/estimation_methods.html):
   examples for each estimation package
