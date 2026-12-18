@@ -118,7 +118,9 @@ for (name in names(regression_cases)) {
         if (e$coef == 0 && e$se == 0) e$pval <- NA_real_
         e
       })
-      expect_close(new$moderation$coefs, ref_coefs, tol, "moderation$coefs")
+      # z-values are stored since 1.2.0
+      new_coefs <- Map(\(e, r) e[names(r)], new$moderation$coefs, ref_coefs)
+      expect_close(new_coefs, ref_coefs, tol, "moderation$coefs")
       for (el in c("indirect.effect", "total.effect")) {
         expect_close(new$moderation[[el]]$coef, ref$moderation[[el]]$coef, tol,
                      sprintf("moderation$%s$coef", el))

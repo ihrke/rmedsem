@@ -99,8 +99,9 @@ used for the total and moderation effects.}
 interval, and whether the indirect effect is significant (\code{NULL} for
 Bayesian models).}
 \item{\code{direct.effect}, \code{total.effect}}{numeric vectors with elements
-\code{coef}, \code{se}, \code{pval}, \code{lower} and \code{upper} (for Bayesian models,
-\code{total.effect} has \code{pvpos} and \code{pvneg} instead of \code{pval}).}
+\code{coef}, \code{se}, \code{zval}, \code{pval}, \code{lower} and \code{upper} (for Bayesian models
+without \code{zval}, and \code{total.effect} has \code{pvpos} and \code{pvneg} instead of
+\code{pval}).}
 \item{\code{other.routes}}{directed paths from X to Y other than X -> Y and
 X -> M -> Y. If there are any, \code{total.effect} contains only the mediator
 M, and RIT is not interpreted. At most 100 are listed.}

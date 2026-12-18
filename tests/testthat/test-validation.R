@@ -365,10 +365,24 @@ test_that("many mediators in sequence do not enumerate all paths", {
   expect_null(attr(r, "truncated"))
 })
 
-test_that("summary() has z-values for all frequentist effects", {
+test_that("all tables have z-values, and those of user-defined tests are not replaced", {
   fit <- lavaan::sem(crossover_model, data = crossover_data(200))
-  e <- summary(rmedsem(fit, "X", "M", "Y", moderator = "W"))$effects
+  out <- rmedsem(fit, "X", "M", "Y", moderator = "W")
+  e <- summary(out)$effects
   expect_equal(e$zval, e$estimate / e$se)
+  d <- as.data.frame(out)
+  expect_equal(d$zval, d$coef / d$se)
+
+  own <- function(z) function(effect, est, draws, level)
+    c(med_test_delta(effect, est, draws, level)[c("coef", "se", "pval", "lower", "upper")],
+      if (z) c(zval = 99))
+  zval <- function(z) {
+    e <- summary(rmedsem(fit, "X", "M", "Y", moderator = "W", approach = "zlc",
+                         inference = list(own = own(z))))$effects
+    e$zval[e$effect %in% c("indirect", "total", "total.moderation")]
+  }
+  expect_identical(zval(FALSE), rep(NA_real_, 3))
+  expect_identical(zval(TRUE), rep(99, 3))
 })
 
 test_that("covariances of standardized interaction effects agree with defined parameters", {

@@ -79,8 +79,9 @@ utils::globalVariables(c(
 #'     interval, and whether the indirect effect is significant (`NULL` for
 #'     Bayesian models).}
 #'   \item{`direct.effect`, `total.effect`}{numeric vectors with elements
-#'     `coef`, `se`, `pval`, `lower` and `upper` (for Bayesian models,
-#'     `total.effect` has `pvpos` and `pvneg` instead of `pval`).}
+#'     `coef`, `se`, `zval`, `pval`, `lower` and `upper` (for Bayesian models
+#'     without `zval`, and `total.effect` has `pvpos` and `pvneg` instead of
+#'     `pval`).}
 #'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
 #'     X -> M -> Y. If there are any, `total.effect` contains only the mediator
 #'     M, and RIT is not interpreted. At most 100 are listed.}
@@ -414,10 +415,10 @@ rmedsem <- function(mod, indep, med, dep,
     direct <- keep(etest(effects$direct), c("coef", "se", "pval", "lower", "upper"))
   } else {
     direct <- wald_test(est$coef[["c"]], est$se[["c"]], level)
-    direct <- c(direct[c("coef", "se")], pval=est$pvalue[["c"]], direct[c("lower", "upper")])
+    direct[["pval"]] <- est$pvalue[["c"]]
   }
   total <- if (bayes) keep(etest(effects$total), c("coef", "se", "lower", "upper"))
-           else etest(effects$total)[c("coef", "se", "pval", "lower", "upper")]
+           else etest(effects$total)[c("coef", "se", "zval", "pval", "lower", "upper")]
 
   res <- list(package=struct$package, standardized=est$standardized,
               nobs=med_nobs(mod), ci.level=level,
@@ -714,11 +715,11 @@ moderation_effects <- function(est, etest, bayes, vars, moderator, level){
   }
   # posterior summaries keep the probabilities of a positive and negative effect
   effect_entry <- function(r) {
-    e <- as.list(r[intersect(c("coef", "se", "pval", "lower", "upper",
+    e <- as.list(r[intersect(c("coef", "se", if (!bayes) "zval", "pval", "lower", "upper",
                                if (bayes) c("pvpos", "pvneg")), names(r))])
     # a path that is not in the model has no test
-    if (bayes && isTRUE(r[["se"]] == 0))
-      e[intersect(c("pval", "pvpos", "pvneg"), names(e))] <- NA_real_
+    if (isTRUE(r[["se"]] == 0))
+      e[intersect(c("zval", "pval", "pvpos", "pvneg"), names(e))] <- NA_real_
     e
   }
   effects <- med_effects()

@@ -427,9 +427,6 @@ effects_table <- function(res){
                     estimate=get_num(v, "coef"), se=get_num(v, "se"),
                     zval=get_num(v, "zval"), pval=get_num(v, "pval"),
                     lower=get_num(v, "lower"), upper=get_num(v, "upper"))
-    # only the tests of the indirect effect store the z-value
-    if (!bayes && is.na(r$zval) && isTRUE(r$se > 0))
-      r$zval <- r$estimate / r$se
     if (bayes) {
       r$pvpos <- get_num(v, "pvpos")
       r$pvneg <- get_num(v, "pvneg")
@@ -444,7 +441,7 @@ effects_table <- function(res){
          row("total", NA_character_, res$total.effect)),
     # the moderated direct path is a path estimate, not tested with a method
     lapply(names(mods), \(n) row(n, if (n == "direct.moderation") NA_character_ else mod.method,
-                                 unlist(mods[[n]][intersect(c("coef", "se", "pval", "lower",
+                                 unlist(mods[[n]][intersect(c("coef", "se", "zval", "pval", "lower",
                                                               "upper", "pvpos", "pvneg"),
                                                             names(mods[[n]]))])))))
 }
@@ -585,7 +582,7 @@ as.data.frame.rmedsem <- function(x, ...){
       r[, cols] <- NA
       r$effect <- n
       r$method <- if (n == "direct.moderation") NA_character_ else mod.method
-      for (k in intersect(c("coef", "se", "pval", "lower", "upper", "pvpos", "pvneg"),
+      for (k in intersect(c("coef", "se", "zval", "pval", "lower", "upper", "pvpos", "pvneg"),
                           intersect(cols, names(mods[[n]]))))
         r[[k]] <- mods[[n]][[k]]
       r

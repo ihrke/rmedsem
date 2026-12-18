@@ -275,7 +275,7 @@ test_that("all Monte-Carlo results of one analysis use the same draws", {
                                               theta = theta))
   expect_equal(out$total.effect,
                med_test_montecarlo(eff$total, est, level = 0.95,
-                                   theta = theta)[c("coef", "se", "pval", "lower", "upper")])
+                                   theta = theta)[c("coef", "se", "zval", "pval", "lower", "upper")])
 })
 
 test_that("med_test_montecarlo() checks theta", {
