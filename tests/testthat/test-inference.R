@@ -343,3 +343,75 @@ test_that("the exported test functions check their arguments", {
   fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
   expect_error(rmedsem(fit, "math", "read", "science", mcreps = 1), "'mcreps'")
 })
+
+test_that("the primary method does not depend on the order of 'inference'", {
+  fit <- hsb_fit()
+  set.seed(1)
+  a <- rmedsem(fit, "math", "read", "science", inference = c("montc", "delta", "sobel"))
+  set.seed(1)
+  b <- rmedsem(fit, "math", "read", "science", inference = c("sobel", "montc", "delta"))
+  expect_equal(a$zlc.method, "montc")
+  expect_equal(b$zlc.method, "montc")
+  expect_equal(a$total.effect, b$total.effect)
+  expect_equal(a$classification, b$classification)
+  # the last user-defined method is the default
+  qb <- function(effect, est, draws, level, ...) med_test_delta(effect, est, draws, level)
+  out <- rmedsem(fit, "math", "read", "science", inference = list(qb = qb, "sobel", "montc"))
+  expect_equal(out$zlc.method, "qb")
+})
+
+test_that("'primary' selects the method", {
+  fit <- hsb_fit()
+  out <- rmedsem(fit, "math", "read", "science", primary = "delta")
+  expect_equal(out$zlc.method, "delta")
+  expect_match(paste(capture.output(print(out)), collapse = "\n"),
+               "Test of the indirect effect: Delta,")
+  # aliases of built-in methods
+  expect_equal(rmedsem(fit, "math", "read", "science", primary = "montecarlo")$zlc.method,
+               "montc")
+  expect_error(rmedsem(fit, "math", "read", "science", primary = "boot"),
+               "'primary' must be one of the methods")
+  expect_error(rmedsem(fit, "math", "read", "science", primary = c("sobel", "delta")))
+})
+
+test_that("the total effect is never tested with the Sobel test", {
+  # reference: lavaan's delta-method SE of the standardized total effect
+  ref <- lavaan::sem("read ~ a*math\n science ~ b*read + c*math\n tot := a*b + c",
+                     data = rmedsem::hsbdemo)
+  ss <- lavaan::standardizedSolution(ref)
+  ss <- ss[ss$label == "tot", ]
+  out <- rmedsem(hsb_fit(), "math", "read", "science", inference = "sobel")
+  expect_equal(out$zlc.method, "sobel")
+  expect_equal(out$effect.method, "delta")
+  expect_equal(out$total.effect[["coef"]], ss$est.std, tolerance = 1e-8)
+  expect_equal(out$total.effect[["se"]], ss$se, tolerance = 1e-6)
+})
+
+test_that("method properties: framework and interval", {
+  fit <- hsb_fit()
+  out <- rmedsem(fit, "math", "read", "science")
+  expect_equal(out$intervals, c(sobel = "normal", delta = "normal", montc = "percentile"))
+  # a user-defined method with a percentile interval gets the note
+  qb <- function(effect, est, draws, level, ...) med_test_montecarlo(effect, est, draws, level)
+  attr(qb, "interval") <- "percentile"
+  out <- rmedsem(fit, "math", "read", "science", inference = list("sobel", "delta", qb = qb))
+  expect_match(paste(capture.output(print(out)), collapse = " "),
+               "for qb, the p-value is a normal approximation")
+  # no classification if the primary method is Bayesian
+  attr(qb, "framework") <- "bayesian"
+  out <- rmedsem(fit, "math", "read", "science", inference = list("sobel", qb = qb))
+  expect_null(out$classification$zlc)
+  expect_null(out$classification$bk)
+  # ... but there is if another primary method is chosen
+  out <- rmedsem(fit, "math", "read", "science", inference = list("sobel", qb = qb),
+                 primary = "sobel")
+  expect_false(is.null(out$classification$zlc))
+  # malformed attributes
+  attr(qb, "framework") <- "x"
+  expect_error(rmedsem(fit, "math", "read", "science", inference = list(qb = qb),
+                       approach = "zlc"), "'framework'")
+  attr(qb, "framework") <- NULL
+  attr(qb, "interval") <- 1
+  expect_error(rmedsem(fit, "math", "read", "science", inference = list(qb = qb),
+                       approach = "zlc"), "'interval'")
+})

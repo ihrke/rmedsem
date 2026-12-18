@@ -2,9 +2,8 @@
 
 #' Estimation method used for the Zhao, Lynch & Chen approach
 #'
-#' Uses `res$zlc.method` if present, otherwise the last element of
-#' `res$est.methods` that is not `"sobel"` or `"delta"` (or the last
-#' element if there is none).
+#' Uses `res$zlc.method` if present, otherwise the default of
+#' `resolve_primary()` for the built-in methods in `res$est.methods`.
 #' @param res an `rmedsem` object
 #' @return a single method name
 #' @noRd
@@ -16,12 +15,14 @@ zlc_method <- function(res){
 
 #' Default method for the Zhao, Lynch & Chen approach
 #' @param methods character vector of method names
-#' @return the last method that is not `"sobel"` or `"delta"`, or the last
-#'   method if there is none
+#' @return the last user-defined method (a name that is not a built-in
+#'   method), else the first of `"bayes"`, `"boot"`, `"montc"`, `"delta"`
+#'   and `"sobel"` in `methods`
 #' @noRd
 default_zlc_method <- function(methods){
-  resampling <- setdiff(methods, c("sobel", "delta"))
-  if (length(resampling) > 0) resampling[length(resampling)] else methods[length(methods)]
+  order <- c("bayes", "boot", "montc", "delta", "sobel")
+  user <- setdiff(methods, order)
+  if (length(user) > 0) user[length(user)] else intersect(order, methods)[1]
 }
 
 

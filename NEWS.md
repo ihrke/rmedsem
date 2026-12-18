@@ -83,6 +83,24 @@ the comments of the editor of the Journal of Statistical Software.
   effects) are computed from the same Monte-Carlo draws.
   `med_test_montecarlo()` has a new argument `theta` for draws made
   beforehand.
+* The primary method, used for the Zhao, Lynch & Chen approach, the effect
+  sizes and the total and moderation effects, no longer depends on the
+  order of `inference`: by default, it is the last user-defined method,
+  otherwise the first of `"bayes"`, `"boot"`, `"montc"`, `"delta"` and
+  `"sobel"`. The new argument `primary` selects it. The total and moderation
+  effects are never tested with the Sobel test, which ignores the
+  covariances of the paths; if `"sobel"` is the primary method, they are
+  tested with the delta method (new element `effect.method`).
+* Test functions can have the attributes `framework` (`"frequentist"` or
+  `"bayesian"`; no classification for a Bayesian primary method) and
+  `interval` (stored in the new element `intervals`; the printed note on
+  percentile intervals uses it).
+* The results of `med_estimates()` are checked: finite estimates,
+  non-negative standard errors, p-values in [0, 1], rows in the order of
+  the requested paths, and a symmetric variance-covariance matrix whose
+  diagonal is the squared standard errors (before, the diagonal was
+  overwritten). Upsilon gives an error if the model does not provide
+  standardized estimates.
 
 ## Bug fixes
 

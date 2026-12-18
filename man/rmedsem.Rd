@@ -17,6 +17,7 @@ rmedsem(
   ci.two.tailed = 0.95,
   moderator = NULL,
   inference = NULL,
+  primary = NULL,
   hdi = FALSE,
   ...
 )
@@ -95,6 +96,18 @@ built-in methods and named user-defined test functions, e.g.
 draws (Bayesian models), the frequentist methods cannot be used, and
 the type of mediation is not classified.}
 
+\item{primary}{\code{NULL} (default) or the name of one of the methods in
+\code{inference}: the primary method. It decides whether the indirect effect
+is significant in the Zhao, Lynch & Chen approach, and it is used for
+the effect sizes and to test the direct (Bayesian models), total and
+moderation effects. If it is \code{"sobel"}, these effects are tested with
+the delta method, because the Sobel test ignores the covariances of the
+paths. The default does not depend on the order of \code{inference}: the
+last user-defined method, otherwise the first of \code{"bayes"}, \code{"boot"},
+\code{"montc"}, \code{"delta"} and \code{"sobel"}. If the primary method is a Bayesian
+method (a user-defined method with attribute
+\code{framework = "bayesian"}), the type of mediation is not classified.}
+
 \item{hdi}{a logical. If \code{FALSE} (default), posterior summaries use
 equal-tailed credible intervals; if \code{TRUE}, highest density intervals
 (requires the \pkg{HDInterval} package). Applies to the indirect, direct
@@ -118,9 +131,14 @@ effect.}
 effect: a named numeric vector with elements \code{coef}, \code{se}, \code{zval},
 \code{pval}, \code{lower} and \code{upper} (and \code{pvpos}, \code{pvneg}, \code{ERpos} and \code{ERneg}
 for \code{"bayes"}).}
-\item{\code{zlc.method}}{the method used for the Zhao, Lynch & Chen approach
-and for the total and moderation effects: the last entry of
-\code{est.methods} other than \code{"sobel"} and \code{"delta"}.}
+\item{\code{zlc.method}}{the primary method (argument \code{primary}), used for
+the Zhao, Lynch & Chen approach and the effect sizes.}
+\item{\code{effect.method}}{the method used to test the total and
+moderation effects: \code{zlc.method}, or \code{"delta"} if that is
+\code{"sobel"}.}
+\item{\code{intervals}}{named character vector, the type of interval of
+each method in \code{est.methods} (attribute \code{interval} of the test
+function; \code{NA} if not given).}
 \item{\code{other.routes}}{character vector of directed paths from X to Y
 other than X -> Y and X -> M -> Y (e.g. through a second mediator).
 If there are any, \code{total.effect} is a * b + c for the mediator M
@@ -179,9 +197,9 @@ moderator are looked up (\code{\link[=med_check]{med_check()}}, \code{\link[=med
 available, their bootstrap or posterior draws are extracted
 (\code{\link[=med_estimates]{med_estimates()}}, \code{\link[=med_draws]{med_draws()}}).
 \item The indirect effect a * b is tested with each method in \code{inference}
-(see \link{rmedsem-inference}). The total effect a * b + c and the
-moderation effects are tested with the method used for the Zhao,
-Lynch & Chen approach (\code{zlc.method}, see section 'Value').
+(see \link{rmedsem-inference}). The primary method (argument \code{primary})
+is used for the Zhao, Lynch & Chen approach and the effect sizes,
+and to test the direct, total and moderation effects.
 \item The type of mediation is classified and the effect sizes are
 computed.
 }

@@ -66,6 +66,20 @@ med_estimates.lavaan <- function(mod, paths, standardized = TRUE, ...){
     V <- lavaan::vcov(mod)
     tab <- lavaan::parameterEstimates(mod)
   }
+  if (standardized && lavaan::lavInspect(mod, "options")$se == "bootstrap") {
+    # lavaan's standard errors of the standardized solution are the standard
+    # deviations (divisor n) of the standardized bootstrap samples; the
+    # covariances are taken from the same samples
+    draws <- attr(tab, "boot_std")
+    if (is.null(draws))
+      draws <- attr(tab, "boot.std")
+    if (!is.null(draws)) {
+      rows <- path_rows(tab, paths)
+      draws <- draws[stats::complete.cases(draws[, rows, drop=FALSE]), rows, drop=FALSE]
+      V <- stats::cov(draws) * (nrow(draws) - 1) / nrow(draws)
+      return(estimates_list(tab, rows, V, standardized))
+    }
+  }
   # rows of the vcov are the free parameters, in the order of pt$free;
   # labels can be shared by several parameters (equality constraints)
   free <- free_index(lavaan::parTable(mod), paths)

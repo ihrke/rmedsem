@@ -120,6 +120,19 @@ It returns a named numeric vector with (at least) elements \code{coef}, \code{se
 It is passed to \code{\link[=rmedsem]{rmedsem()}} as an element of a named list, e.g.
 \code{inference = list("sobel", "delta", qb = my_test)}; see
 \code{vignette("extending", package = "rmedsem")} for an example.
+
+A test function can describe itself with two optional attributes:
+\code{framework}, \code{"frequentist"} (default) or \code{"bayesian"}, and \code{interval},
+a short description of its interval (e.g. \code{"normal"} or \code{"percentile"};
+the built-in methods use \code{"normal"}, \code{"percentile"}, \code{"equal-tailed"}
+and \code{"HDI"}). If the primary method (argument \code{primary} of \code{\link[=rmedsem]{rmedsem()}})
+is Bayesian, the type of mediation is not classified; the printed
+output notes which methods have percentile intervals.
+
+By default, the last user-defined method is the primary method; it is
+used for the Zhao, Lynch & Chen approach, the effect sizes and the
+total and moderation effects. The interval at level \code{1 - p.threshold}
+decides whether the indirect effect is significant.
 }
 
 \examples{

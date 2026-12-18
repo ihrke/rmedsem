@@ -24,9 +24,9 @@ utils::globalVariables(c(
 #'    available, their bootstrap or posterior draws are extracted
 #'    ([med_estimates()], [med_draws()]).
 #' 1. The indirect effect a * b is tested with each method in `inference`
-#'    (see [rmedsem-inference]). The total effect a * b + c and the
-#'    moderation effects are tested with the method used for the Zhao,
-#'    Lynch & Chen approach (`zlc.method`, see section 'Value').
+#'    (see [rmedsem-inference]). The primary method (argument `primary`)
+#'    is used for the Zhao, Lynch & Chen approach and the effect sizes,
+#'    and to test the direct, total and moderation effects.
 #' 1. The type of mediation is classified and the effect sizes are
 #'    computed.
 #'
@@ -91,6 +91,17 @@ utils::globalVariables(c(
 #'   `c("sobel", "delta", "montc")` otherwise. For models with posterior
 #'   draws (Bayesian models), the frequentist methods cannot be used, and
 #'   the type of mediation is not classified.
+#' @param primary `NULL` (default) or the name of one of the methods in
+#'   `inference`: the primary method. It decides whether the indirect effect
+#'   is significant in the Zhao, Lynch & Chen approach, and it is used for
+#'   the effect sizes and to test the direct (Bayesian models), total and
+#'   moderation effects. If it is `"sobel"`, these effects are tested with
+#'   the delta method, because the Sobel test ignores the covariances of the
+#'   paths. The default does not depend on the order of `inference`: the
+#'   last user-defined method, otherwise the first of `"bayes"`, `"boot"`,
+#'   `"montc"`, `"delta"` and `"sobel"`. If the primary method is a Bayesian
+#'   method (a user-defined method with attribute
+#'   `framework = "bayesian"`), the type of mediation is not classified.
 #' @param hdi a logical. If `FALSE` (default), posterior summaries use
 #'   equal-tailed credible intervals; if `TRUE`, highest density intervals
 #'   (requires the \pkg{HDInterval} package). Applies to the indirect, direct
@@ -112,9 +123,14 @@ utils::globalVariables(c(
 #'     effect: a named numeric vector with elements `coef`, `se`, `zval`,
 #'     `pval`, `lower` and `upper` (and `pvpos`, `pvneg`, `ERpos` and `ERneg`
 #'     for `"bayes"`).}
-#'   \item{`zlc.method`}{the method used for the Zhao, Lynch & Chen approach
-#'     and for the total and moderation effects: the last entry of
-#'     `est.methods` other than `"sobel"` and `"delta"`.}
+#'   \item{`zlc.method`}{the primary method (argument `primary`), used for
+#'     the Zhao, Lynch & Chen approach and the effect sizes.}
+#'   \item{`effect.method`}{the method used to test the total and
+#'     moderation effects: `zlc.method`, or `"delta"` if that is
+#'     `"sobel"`.}
+#'   \item{`intervals`}{named character vector, the type of interval of
+#'     each method in `est.methods` (attribute `interval` of the test
+#'     function; `NA` if not given).}
 #'   \item{`other.routes`}{character vector of directed paths from X to Y
 #'     other than X -> Y and X -> M -> Y (e.g. through a second mediator).
 #'     If there are any, `total.effect` is a * b + c for the mediator M
@@ -301,7 +317,7 @@ rmedsem <- function(mod, indep, med, dep,
                     p.threshold = 0.05,
                     effect.size = c("RIT", "RID", "upsilon"),
                     standardized = NULL, mcreps = 5000, ci.two.tailed = 0.95,
-                    moderator = NULL, inference = NULL, hdi = FALSE, ...){
+                    moderator = NULL, inference = NULL, primary = NULL, hdi = FALSE, ...){
   validate_rmedsem_args(indep, med, dep, approach, p.threshold, effect.size)
   if (is.null(standardized))
     standardized <- is.null(moderator)
@@ -358,14 +374,22 @@ rmedsem <- function(mod, indep, med, dep,
   if ("bayes" %in% names(methods) && length(methods) > 1)
     stop("The posterior summary ('bayes') cannot be combined with other methods.",
          call.=FALSE)
-  if (bayes)
+  zlc.method <- resolve_primary(primary, methods)
+  # no classification for posterior summaries (Bayesian models or methods)
+  if (bayes || identical(attr(methods[[zlc.method]], "framework"), "bayesian"))
     approach <- character(0)
   if ("bk" %in% approach && !"sobel" %in% names(methods))
     stop("The Baron and Kenny approach ('bk') requires the Sobel test ('sobel') ",
          "in 'inference'.", call.=FALSE)
-  zlc.method <- default_zlc_method(names(methods))
   test <- function(method, effect)
     run_test(methods[[method]], method, effect, est, draws, level)
+  # the total and moderation effects are tested with the primary method; the
+  # Sobel test ignores the covariances of the paths, which matter for these
+  # effects: the delta method is used instead
+  effect.method <- if (zlc.method == "sobel") "delta" else zlc.method
+  etest <- function(effect)
+    if (effect.method == zlc.method) test(zlc.method, effect)
+    else run_test(med_test_delta, "delta", effect, est, draws, level)
 
   # effects
   effects <- med_effects()
@@ -377,12 +401,12 @@ rmedsem <- function(mod, indep, med, dep,
     vapply(names(methods), \(m) test_significant(methods[[m]], m, effects$indirect,
                                                   est, draws, p.threshold), logical(1))
   if (bayes) {
-    direct <- test(zlc.method, effects$direct)[c("coef", "se", "pval", "lower", "upper")]
+    direct <- etest(effects$direct)[c("coef", "se", "pval", "lower", "upper")]
   } else {
     direct <- wald_test(est$coef[["c"]], est$se[["c"]], level)
     direct <- c(direct[c("coef", "se")], pval=est$pvalue[["c"]], direct[c("lower", "upper")])
   }
-  total <- test(zlc.method, effects$total)[c("coef", "se", "lower", "upper")]
+  total <- etest(effects$total)[c("coef", "se", "lower", "upper")]
 
   res <- list(package=struct$package, standardized=est$standardized,
               nobs=med_nobs(mod), ci.level=level,
@@ -390,6 +414,11 @@ rmedsem <- function(mod, indep, med, dep,
               posterior=bayes,
               vars=list(med=med, indep=indep, dep=dep),
               est.methods=names(methods), zlc.method=zlc.method,
+              effect.method=effect.method,
+              intervals=vapply(methods, \(f) {
+                i <- attr(f, "interval")
+                if (is.null(i)) NA_character_ else i
+              }, character(1)),
               significant=significant,
               other.routes=routes,
               direct.effect=direct, total.effect=total)
@@ -403,7 +432,7 @@ rmedsem <- function(mod, indep, med, dep,
   res$classification <- classify(res)
 
   if (!is.null(moderator))
-    res$moderation <- moderation_effects(est, test, zlc.method, bayes, res$vars,
+    res$moderation <- moderation_effects(est, etest, bayes, res$vars,
                                          moderator, level)
 
   # effect sizes, Upsilon from standardized estimates
@@ -414,6 +443,9 @@ rmedsem <- function(mod, indep, med, dep,
       ups <- if (est$standardized) draws else path_draws(mod, ab, TRUE, ...)
     else
       ups <- if (est$standardized) est else path_estimates(mod, ab, TRUE, ...)
+    if (!bayes && !isTRUE(ups$standardized))
+      stop("Upsilon requires standardized estimates, which this model does not provide; ",
+           "remove \"upsilon\" from 'effect.size'.", call.=FALSE)
   }
   # RIT is only interpreted if the standardized total effect is large enough
   tot.std <- NULL
@@ -488,6 +520,7 @@ path_estimates <- function(mod, paths, standardized, ...){
          "with columns 'est', 'se' and 'pvalue', one row per path) and 'vcov' ",
          "(a matrix with one row and column per path); see ?`rmedsem-backends`.",
          call.=FALSE)
+  check_estimates(e, ex)
   coef <- se <- stats::setNames(numeric(nrow(paths)), paths$role)
   pvalue <- stats::setNames(rep(NA_real_, nrow(paths)), paths$role)
   coef[ex$role] <- e$coef$est
@@ -495,10 +528,49 @@ path_estimates <- function(mod, paths, standardized, ...){
   pvalue[ex$role] <- e$coef$pvalue
   V <- matrix(0, nrow(paths), nrow(paths), dimnames=list(paths$role, paths$role))
   V[ex$role, ex$role] <- as.matrix(e$vcov)
-  diag(V) <- se^2
   list(coef=coef, se=se, pvalue=pvalue, vcov=V,
        standardized=if (is.null(e$standardized)) standardized else isTRUE(e$standardized),
        prior=e$prior)
+}
+
+
+#' Check the result of med_estimates()
+#'
+#' Stops if the estimates are not finite, the standard errors negative, the
+#' p-values outside [0, 1], the rows do not match `paths`, or the
+#' variance-covariance matrix is not symmetric or its diagonal does not
+#' match the squared standard errors.
+#' @param e the result of `med_estimates()`
+#' @param paths the requested paths (columns `lhs` and `rhs`)
+#' @return `TRUE` (invisibly)
+#' @noRd
+check_estimates <- function(e, paths){
+  bad <- function(what)
+    stop(sprintf("med_estimates() returned %s; see ?`rmedsem-backends`.", what), call.=FALSE)
+  co <- e$coef
+  if (all(c("lhs", "rhs") %in% names(co)) &&
+      !(identical(as.character(co$lhs), as.character(paths$lhs)) &&
+        identical(as.character(co$rhs), as.character(paths$rhs))))
+    bad("rows that do not match the requested paths (columns 'lhs' and 'rhs')")
+  if (!is.numeric(co$est) || any(!is.finite(co$est)))
+    bad("estimates that are missing or not finite")
+  if (!is.numeric(co$se) || any(!is.finite(co$se)) || any(co$se < 0))
+    bad("standard errors that are missing, not finite or negative")
+  if (!(is.numeric(co$pvalue) || all(is.na(co$pvalue))) ||
+      any(!is.na(co$pvalue) & (co$pvalue < 0 | co$pvalue > 1)))
+    bad("p-values outside [0, 1]")
+  V <- as.matrix(e$vcov)
+  if (!is.numeric(V) || any(!is.finite(V)))
+    bad("a variance-covariance matrix with missing or non-finite entries")
+  scale <- max(abs(V), .Machine$double.eps)
+  if (any(abs(V - t(V)) > 1e-8 * scale))
+    bad("a variance-covariance matrix that is not symmetric")
+  if (any(abs(sqrt(pmax(diag(V), 0)) - co$se) > 1e-6 * pmax(co$se, sqrt(scale))))
+    bad("standard errors that differ from the square roots of the diagonal of 'vcov'")
+  if (!is.null(e$standardized) &&
+      !(is.logical(e$standardized) && length(e$standardized) == 1 && !is.na(e$standardized)))
+    bad("an element 'standardized' that is not TRUE or FALSE")
+  invisible(TRUE)
 }
 
 
@@ -534,19 +606,19 @@ path_draws <- function(mod, paths, standardized, ...){
 #' Moderation effects of a moderated mediation model
 #'
 #' @param est the result of `path_estimates()`
-#' @param test a function `test(method, effect)`
-#' @param zlc.method the method for the index of moderated mediation
+#' @param etest a function `etest(effect)` that tests an effect with the
+#'   method for the total and moderation effects
 #' @param bayes logical, whether the model is Bayesian
 #' @param vars list with elements `indep`, `med` and `dep`
 #' @param moderator name of the moderator
 #' @param level interval level
 #' @return a list, see section 'Value' of `rmedsem()`
 #' @noRd
-moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, level){
+moderation_effects <- function(est, etest, bayes, vars, moderator, level){
   # lhs/rhs follow the lavaan convention (lhs ~ rhs, i.e., rhs -> lhs)
   path_entry <- function(role, lhs, rhs) {
     if (bayes) {
-      r <- test(zlc.method, med_effect(role, \(p) p[[role]]))
+      r <- etest(med_effect(role, \(p) p[[role]]))
     } else {
       r <- wald_test(est$coef[[role]], est$se[[role]], level)
       r[["pval"]] <- est$pvalue[[role]]
@@ -565,12 +637,12 @@ moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, le
                   dom=path_entry("b3", vars$dep, vars$med),
                   doi=path_entry("c3", vars$dep, vars$indep)),
        total.effect=c(list(lhs=vars$dep, rhs=vars$indep),
-                      effect_entry(test(zlc.method, effects$total.moderation))),
+                      effect_entry(etest(effects$total.moderation))),
        indirect.effect=c(list(lhs=vars$dep, rhs=vars$indep, med=vars$med),
-                         effect_entry(test(zlc.method, effects$index))),
+                         effect_entry(etest(effects$index))),
        indirect.slope=if (both)
          c(list(lhs=vars$dep, rhs=vars$indep, med=vars$med),
-           effect_entry(test(zlc.method, effects$index.slope))))
+           effect_entry(etest(effects$index.slope))))
 }
 
 

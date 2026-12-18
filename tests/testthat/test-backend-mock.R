@@ -92,3 +92,33 @@ test_that("mock backend: invalid extractor output is reported", {
   expect_error(rmedsem(bad, indep = "X", med = "M", dep = "Y"),
                "med_estimates\\(\\) must return")
 })
+
+test_that("mock backend: estimates that break the contract are reported", {
+  # a backend whose med_estimates() result is modified by mod$tweak
+  .S3method("med_structure", "mocktweak", function(mod, ...)
+    list(package = "tweak", vars = c("X", "M", "Y"), paths = mod$paths[, c("lhs", "rhs")]))
+  .S3method("med_estimates", "mocktweak", function(mod, paths, standardized = TRUE, ...) {
+    rows <- match(paste(paths$lhs, paths$rhs), paste(mod$paths$lhs, mod$paths$rhs))
+    coef <- mod$paths[rows, ]
+    mod$tweak(list(coef = coef, vcov = diag(coef$se^2, nrow = nrow(coef)),
+                   standardized = TRUE))
+  })
+  tweaked <- function(tweak)
+    structure(list(paths = mock_fit()$paths, tweak = tweak), class = "mocktweak")
+  run <- function(tweak, ...)
+    rmedsem(tweaked(tweak), indep = "X", med = "M", dep = "Y", ...)
+
+  expect_s3_class(run(identity), "rmedsem")
+  expect_error(run(\(e) { e$coef$est[1] <- NA; e }), "not finite")
+  expect_error(run(\(e) { e$coef$se[2] <- -0.06; e$vcov[2, 2] <- 0.06^2; e }), "negative")
+  expect_error(run(\(e) { e$coef$pvalue[1] <- 1.5; e }), "p-values outside")
+  expect_error(run(\(e) { e$vcov[1, 2] <- 0.001; e }), "not symmetric")
+  expect_error(run(\(e) { e$vcov[3, 3] <- 2 * e$vcov[3, 3]; e }), "diagonal of 'vcov'")
+  expect_error(run(\(e) { e$coef <- e$coef[c(2, 1, 3), ]; e$vcov <- e$vcov[c(2, 1, 3), c(2, 1, 3)]; e }),
+               "do not match the requested paths")
+  expect_error(run(\(e) { e$standardized <- "yes"; e }), "'standardized'")
+  # Upsilon needs standardized estimates
+  unstd <- \(e) { e$standardized <- FALSE; e }
+  expect_error(run(unstd), "Upsilon requires standardized estimates")
+  expect_s3_class(run(unstd, effect.size = c("RIT", "RID")), "rmedsem")
+})

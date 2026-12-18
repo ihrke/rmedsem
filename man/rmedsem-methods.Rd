@@ -124,7 +124,8 @@ The indirect effect is estimated with several methods (see
 \code{object$est.methods}), which all give the same point estimate but
 different standard errors and intervals. By default, \code{coef()} and
 \code{confint()} use the method that also underlies the Zhao, Lynch & Chen
-approach (\code{object$zlc.method}): by default \code{"montc"} (Monte-Carlo) for
+approach (\code{object$zlc.method}, argument \code{primary} of \code{\link[=rmedsem]{rmedsem()}}): by
+default \code{"montc"} (Monte-Carlo) for
 \code{lavaan} and \code{modsem}, \code{"boot"} (bootstrap) for \code{cSEM}, \code{plssem} and
 \code{lavaan} models fitted with bootstrap, and \code{"bayes"} for \code{blavaan}.
 }

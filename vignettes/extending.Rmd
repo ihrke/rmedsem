@@ -202,13 +202,21 @@ med_test_qb <- function(effect, est, draws, level, R = 5000, ...) {
     pval = min(1, 2 * min(mean(samples > 0), mean(samples < 0))),
     lower = ci[[1]], upper = ci[[2]])
 }
+attr(med_test_qb, "interval") <- "percentile"
 ```
+
+The optional attribute `interval` describes the interval of the test; the
+printed output notes which methods have percentile intervals. A second
+attribute, `framework` (`"frequentist"` by default, or `"bayesian"`),
+marks posterior summaries, for which the type of mediation is not
+classified.
 
 The test is passed to `rmedsem()` as a named element of the list
 `inference`, together with built-in methods. It works for every backend.
-Like any other method, it is used for the Zhao, Lynch & Chen approach and
-the total effect if it is the last method that is not `"sobel"` or
-`"delta"`:
+By default, the last user-defined method is the primary method: it is used
+for the Zhao, Lynch & Chen approach, the effect sizes and the total
+effect. The argument `primary` selects another method, e.g.
+`primary = "delta"`.
 
 ```{r}
 set.seed(1)

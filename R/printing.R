@@ -56,7 +56,8 @@ print_freq_table <- function(res, digits=3){
   dimnames(mat) <- list(c("Indirect effect", "Std. Err.", "z-value", "p-value", "CI"),
                         method_label(res$est.methods))
   print(mat, quote=FALSE, right=TRUE)
-  resampling <- intersect(res$est.methods, c("montc", "boot"))
+  resampling <- if (is.null(res$intervals)) intersect(res$est.methods, c("montc", "boot"))
+                else names(res$intervals)[res$intervals %in% "percentile"]
   if (length(resampling) > 0)
     cat(strwrap(sprintf(paste("Note: for %s, the p-value is a normal approximation",
                               "and the CI a percentile interval."),

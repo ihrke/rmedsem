@@ -64,6 +64,19 @@
 #' `inference = list("sobel", "delta", qb = my_test)`; see
 #' `vignette("extending", package = "rmedsem")` for an example.
 #'
+#' A test function can describe itself with two optional attributes:
+#' `framework`, `"frequentist"` (default) or `"bayesian"`, and `interval`,
+#' a short description of its interval (e.g. `"normal"` or `"percentile"`;
+#' the built-in methods use `"normal"`, `"percentile"`, `"equal-tailed"`
+#' and `"HDI"`). If the primary method (argument `primary` of [rmedsem()])
+#' is Bayesian, the type of mediation is not classified; the printed
+#' output notes which methods have percentile intervals.
+#'
+#' By default, the last user-defined method is the primary method; it is
+#' used for the Zhao, Lynch & Chen approach, the effect sizes and the
+#' total and moderation effects. The interval at level `1 - p.threshold`
+#' decides whether the indirect effect is significant.
+#'
 #' @param effect a [med_effect] object, the effect to test
 #' @param est a list with the estimates of the path coefficients, see
 #'   section 'User-defined methods'
@@ -265,7 +278,16 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
       if (!nzchar(nms[i]))
         stop("User-defined test functions in 'inference' must be named, ",
              "e.g. inference = list('sobel', qb = my_test).", call.=FALSE)
-      methods[[i]] <- m
+      fw <- attr(m, "framework")
+      if (is.null(fw)) fw <- "frequentist"
+      if (!(is.character(fw) && length(fw) == 1 && fw %in% c("frequentist", "bayesian")))
+        stop(sprintf("The attribute 'framework' of the test function '%s' must be %s.",
+                     nms[i], "\"frequentist\" or \"bayesian\""), call.=FALSE)
+      iv <- attr(m, "interval")
+      if (!is.null(iv) && !(is.character(iv) && length(iv) == 1 && !is.na(iv)))
+        stop(sprintf("The attribute 'interval' of the test function '%s' must be a string.",
+                     nms[i]), call.=FALSE)
+      methods[[i]] <- method_properties(m, framework=fw, interval=iv)
     } else {
       stop(sprintf("'inference' must contain names of built-in methods (%s) or functions.",
                    paste(sprintf("'%s'", names(builtin_methods)), collapse=", ")),
@@ -292,7 +314,8 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
 #' Names of the elements of an rmedsem result (other than the tests)
 #' @noRd
 result_fields <- c("package", "standardized", "nobs", "ci.level", "ci.type", "posterior",
-                   "vars", "est.methods", "zlc.method", "primary", "significant",
+                   "vars", "est.methods", "zlc.method", "effect.method", "intervals",
+                   "primary", "significant",
                    "other.routes", "direct.effect", "total.effect", "med.approach",
                    "med.data", "classification", "moderation", "effect.size", "prior",
                    "nboot", "mcreps")
@@ -305,7 +328,7 @@ result_fields <- c("package", "standardized", "nobs", "ci.level", "ci.type", "po
 #' @return a function
 #' @noRd
 builtin_test <- function(method, mcreps, hdi){
-  switch(method,
+  f <- switch(method,
     sobel=med_test_sobel,
     delta=med_test_delta,
     montc=local({
@@ -324,6 +347,58 @@ builtin_test <- function(method, mcreps, hdi){
     boot=med_test_bootstrap,
     bayes=function(effect, est, draws, level)
       med_test_posterior(effect, est, draws, level, hdi=hdi))
+  method_properties(f, builtin=TRUE,
+                    framework=if (method == "bayes") "bayesian" else "frequentist",
+                    interval=switch(method, sobel=, delta="normal", montc=, boot="percentile",
+                                    bayes=if (hdi) "HDI" else "equal-tailed"))
+}
+
+
+#' Properties of a test method
+#'
+#' Properties are attributes of a test function: `framework`
+#' (`"frequentist"` or `"bayesian"`) and `interval` (a short description of
+#' the interval, e.g. `"normal"` or `"percentile"`). For user-defined
+#' methods, they are optional (default: frequentist, interval not
+#' described).
+#' @param f a test function
+#' @param builtin logical, whether `f` is a built-in method
+#' @param framework,interval the properties
+#' @return `f` with the properties as attributes
+#' @noRd
+method_properties <- function(f, builtin=FALSE, framework="frequentist", interval=NULL){
+  attr(f, "builtin") <- builtin
+  attr(f, "framework") <- framework
+  attr(f, "interval") <- interval
+  f
+}
+
+
+#' Primary method of an analysis
+#'
+#' The primary method is used for the Zhao, Lynch & Chen approach, the total
+#' and moderation effects and the effect sizes. By default, it does not
+#' depend on the order of the methods: the last user-defined method, else
+#' the first of `"bayes"`, `"boot"`, `"montc"`, `"delta"` and `"sobel"`.
+#' @param primary `NULL` or the name of a method
+#' @param methods named list of test functions (result of
+#'   `resolve_inference()`)
+#' @return a method name
+#' @noRd
+resolve_primary <- function(primary, methods){
+  if (!is.null(primary)) {
+    check_string(primary, "primary")
+    if (primary %in% names(builtin_methods))
+      primary <- builtin_methods[[primary]]
+    if (!primary %in% names(methods))
+      stop(sprintf("'primary' must be one of the methods in 'inference' (%s).",
+                   paste(sprintf("'%s'", names(methods)), collapse=", ")), call.=FALSE)
+    return(primary)
+  }
+  user <- names(methods)[!vapply(methods, \(f) isTRUE(attr(f, "builtin")), logical(1))]
+  if (length(user) > 0)
+    return(user[length(user)])
+  intersect(c("bayes", "boot", "montc", "delta", "sobel"), names(methods))[1]
 }
 
 #' Run a test and check its result

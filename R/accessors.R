@@ -147,7 +147,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' `object$est.methods`), which all give the same point estimate but
 #' different standard errors and intervals. By default, `coef()` and
 #' `confint()` use the method that also underlies the Zhao, Lynch & Chen
-#' approach (`object$zlc.method`): by default `"montc"` (Monte-Carlo) for
+#' approach (`object$zlc.method`, argument `primary` of [rmedsem()]): by
+#' default `"montc"` (Monte-Carlo) for
 #' `lavaan` and `modsem`, `"boot"` (bootstrap) for `cSEM`, `plssem` and
 #' `lavaan` models fitted with bootstrap, and `"bayes"` for `blavaan`.
 #'
