@@ -343,7 +343,7 @@ ignored_interactions <- function(paths, vars, used, indep, med, dep){
 #' @noRd
 check_ignored_interactions <- function(paths, vars, analysed, indep, med, dep, moderator){
   # X:M has its own warning, see has_xm_interaction()
-  used <- c(analysed$rhs, mod_c(indep, med), mod_c(med, indep))
+  used <- c(analysed$rhs, xm_terms(indep, med))
   ign <- ignored_interactions(paths, vars, used, indep, med, dep)
   if (length(ign) > 0)
     warning(sprintf(paste0("The model has interaction term(s) that are not taken into account: ",
@@ -403,7 +403,7 @@ xm_terms <- function(indep, med)
 #' @return logical
 #' @noRd
 has_xm_interaction <- function(paths, indep, med, dep)
-  any(c(mod_c(indep, med), mod_c(med, indep)) %in% paths$rhs[paths$lhs == dep])
+  any(xm_terms(indep, med) %in% paths$rhs[paths$lhs == dep])
 
 
 #' Check the arguments of a test function

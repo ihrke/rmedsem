@@ -343,6 +343,15 @@ test_that("mediated moderation: products with their own scale give a warning", {
   expect_equal(coef(out)[["indirect"]], r[["a3"]] * r[["b"]], tolerance = 0.01)
 })
 
+test_that("an X * M product variable gives the X:M warning", {
+  d <- crossover_data(200)
+  d$XM <- d$X * d$M
+  fit <- lavaan::sem("M ~ X\nY ~ M + X + XM", data = d)
+  w <- capture_warnings(rmedsem(fit, "X", "M", "Y"))
+  expect_length(w, 1)
+  expect_match(w, "interaction of 'X' and 'M' on 'Y'")
+})
+
 test_that("many mediators in sequence do not enumerate all paths", {
   v <- c("X", paste0("M", 1:25), "Y")
   i <- which(lower.tri(diag(length(v))), arr.ind = TRUE)
