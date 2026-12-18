@@ -3,13 +3,13 @@
 ## Breaking changes
 
 * `rmedsem()` is a single function for all models instead of an S3 generic, with
-  the same argument order for all packages; all results have the class `rmedsem`
+  the same argument order for all packages
 * Zhao, Lynch & Chen approach: the indirect effect is significant if its interval
   excludes zero (before: normal-theory p-value)
 * RIT is signed, and not interpreted if the indirect and direct effects have
   opposite signs
 * Moderated mediation uses unstandardized effects by default
-* Bayesian models are never classified with the frequentist procedures
+* Bayesian models are not classified with the frequentist procedures
 * `plot(type = "effect")` is a bar chart instead of a pie chart
 
 ## New features
