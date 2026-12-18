@@ -38,8 +38,14 @@ can be an interaction term such as \code{"W:X"} (mediated moderation).}
 \item{dep}{a string, the name of the dependent variable (Y)}
 
 \item{approach}{approach(es) to determine the type of mediation: \code{"bk"}
-(Baron and Kenny), \code{"zlc"} (Zhao, Lynch & Chen), or both (default).
-Ignored for posterior summaries (\code{blavaan}).}
+(Baron and Kenny, as adapted for SEM by Iacobucci et al., 2007: the
+total effect of X on Y is not required to be significant, and the
+indirect effect is tested with the Sobel test), \code{"zlc"} (Zhao, Lynch &
+Chen), or both (default). Ignored for posterior summaries (\code{blavaan}).
+If a test needed for the decision is not available (e.g. a missing
+p-value), the type is \code{"indeterminate"}. The types describe the result
+of the procedures: a nonsignificant effect is no evidence that the
+effect is zero.}
 
 \item{p.threshold}{a number between 0 and 1, the significance threshold
 (default 0.05). A path is significant if its p-value is smaller than the
@@ -173,6 +179,7 @@ the default prior of regression coefficients, and \code{paths}, the prior
 of each mediation path (from the parameter table).}
 \item{\code{nboot}, \code{mcreps}}{number of (usable) bootstrap and
 Monte-Carlo samples, if used.}
+\item{\code{ndraws}}{number of posterior draws (Bayesian models).}
 \item{\code{nboot.requested}}{number of requested bootstrap samples,
 including failed or inadmissible ones; if fewer than 90\% of them are
 usable, a warning is given.}
@@ -183,8 +190,9 @@ results, \link{effect-sizes} for effect sizes and \code{\link[=plot.rmedsem]{plo
 \description{
 Tests the indirect effect of an independent variable X on a dependent
 variable Y through a mediator M in a fitted structural equation model
-(SEM), and determines the type of mediation using the Baron and Kenny
-(1986) and/or Zhao, Lynch & Chen (2010) approaches. Models estimated with
+(SEM), and determines the type of mediation using the approach of Baron
+and Kenny (1986), as adapted for SEM by Iacobucci et al. (2007), and/or
+the approach of Zhao, Lynch & Chen (2010). Models estimated with
 \pkg{lavaan} (covariance-based SEM), \pkg{cSEM} and \pkg{plssem}
 (PLS-SEM), \pkg{blavaan} (Bayesian SEM) and \pkg{modsem} (models with
 latent interactions) are supported; further packages can be added (see
@@ -357,6 +365,11 @@ Baron, R. M., & Kenny, D. A. (1986). The moderator-mediator variable
 distinction in social psychological research: Conceptual, strategic, and
 statistical considerations. \emph{Journal of Personality and Social
 Psychology}, 51(6), 1173--1182. \doi{10.1037/0022-3514.51.6.1173}
+
+Iacobucci, D., Saldanha, N., & Deng, X. (2007). A meditation on mediation:
+Evidence that structural equations models perform better than regressions.
+\emph{Journal of Consumer Psychology}, 17(2), 139--153.
+\doi{10.1016/S1057-7408(07)70020-7}
 
 Lachowicz, M. J., Preacher, K. J., & Kelley, K. (2018). A novel measure of
 effect size for mediation analysis. \emph{Psychological Methods}, 23(2),

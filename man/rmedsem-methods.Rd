@@ -39,7 +39,8 @@
 \code{object$est.methods} (e.g., \code{"sobel"}, \code{"delta"}, \code{"montc"}, \code{"boot"} or
 \code{"bayes"}); see section 'Extracting results' for the default}
 
-\item{parm}{character vector; a subset of \code{c("indirect", "direct", "total")}}
+\item{parm}{character vector; a subset of the names of \code{coef(object)},
+e.g. \code{c("indirect", "direct", "total")}}
 
 \item{level}{the confidence level. The intervals are computed by
 \code{\link[=rmedsem]{rmedsem()}} (argument \code{ci.two.tailed}), so \code{level} can only be used to
@@ -62,15 +63,25 @@ from \code{object}.}
 fitted with \code{hdi = TRUE}, \code{"HDI"}.}
 \item{\code{p.threshold}}{the p-value threshold (\code{NULL} if the type of
 mediation was not classified, e.g. for \code{blavaan} models).}
-\item{\code{effects}}{a data frame with columns \code{effect}, \code{method},
-\code{estimate}, \code{se}, \code{zval}, \code{pval}, \code{lower} and \code{upper}; \code{NA} where a
-quantity is not available. For \code{blavaan} models, \code{pval} is the
-posterior probability of the opposite sign.}
+\item{\code{effects}}{a data frame with columns \code{effect} (\code{"indirect"},
+\code{"direct"}, \code{"total"} and, for moderated mediation, the moderation
+effects, see section 'Extracting results'), \code{method}, \code{estimate},
+\code{se}, \code{zval}, \code{pval}, \code{lower} and \code{upper}; \code{NA} where a quantity is
+not available. For Bayesian models, \code{se} is the posterior standard
+deviation, \code{pval} the posterior probability of the opposite sign,
+and the additional columns \code{pvpos} and \code{pvneg} are the posterior
+probabilities of a positive and a negative effect.}
+\item{\code{posterior}}{whether the results are posterior summaries.}
+\item{\code{moderator}}{the moderator, or \code{NULL}.}
 \item{\code{mediation}}{a list with elements \code{bk} and \code{zlc} giving the type
 of mediation (\code{NULL} if the approach was not requested). \code{bk} is one
-of \code{"none"}, \code{"complete"} or \code{"partial"}; \code{zlc} is one of
-\code{"indirect-only"}, \code{"direct-only"}, \code{"no-effect"}, \code{"complementary"}
-or \code{"competitive"}.}
+of \code{"none"}, \code{"complete"}, \code{"partial"} or \code{"indeterminate"}; \code{zlc} is
+one of \code{"indirect-only"}, \code{"direct-only"}, \code{"no-effect"},
+\code{"complementary"}, \code{"competitive"} or \code{"indeterminate"}. A type is
+indeterminate if a test needed for the decision is not available
+(e.g. a missing p-value).}
+\item{\code{indeterminate}}{descriptions of the missing tests for
+indeterminate types.}
 \item{\code{zlc.method}}{the estimation method used for the Zhao, Lynch &
 Chen approach.}
 \item{\code{effect.size}}{a named numeric vector with the requested effect
@@ -81,7 +92,8 @@ each of \code{RIT} and \code{RID} that should not be interpreted (see
 }
 
 \code{coef()} returns a named numeric vector with elements \code{indirect},
-\code{direct} and \code{total}.
+\code{direct} and \code{total} and, for moderated mediation, the moderation
+effects.
 
 \code{confint()} returns a matrix with one row per effect and columns giving
 the lower and upper limits, labelled by their probabilities (e.g.,
@@ -91,7 +103,8 @@ and \code{"upper"}.
 \code{nobs()} returns an integer.
 
 \code{as.data.frame()} returns a data frame with one row per estimation method
-of the indirect effect and columns \code{package}, \code{method} and the estimates
+of the indirect effect (and, for moderated mediation, one row per
+moderation effect) and columns \code{package}, \code{effect}, \code{method} and the estimates
 stored for that method (\code{coef}, \code{se}, \code{zval}, \code{pval}, \code{lower} and \code{upper};
 \code{blavaan} results additionally contain the posterior probabilities \code{pvpos}
 and \code{pvneg} and the evidence ratios \code{ERpos} and \code{ERneg}).
@@ -119,6 +132,10 @@ of mediation, and the effect sizes.
 \code{confint()} their confidence (or, for \code{blavaan} models, credible)
 intervals, and \code{nobs()} the number of observations. \code{as.data.frame()}
 returns the estimates of the indirect effect for all estimation methods.
+For moderated mediation, all of them also contain the moderation effects
+(\code{indirect.moderation}, IE(1) - IE(0); \code{indirect.slope}, if both a and b
+are moderated; \code{direct.moderation}, if the direct path is moderated; and
+\code{total.moderation}), tested with the method in \code{object$effect.method}.
 
 The indirect effect is estimated with several methods (see
 \code{object$est.methods}), which all give the same point estimate but

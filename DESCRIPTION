@@ -11,9 +11,10 @@ Authors@R: c(
            )
 Description: Conducts mediation analysis for structural equation models (SEM)
     estimated with 'lavaan', 'blavaan', 'cSEM', 'plssem', or 'modsem'. Implements
-    the Baron and Kenny (1986) <doi:10.1037/0022-3514.51.6.1173> and
-    Zhao, Lynch & Chen (2010) <doi:10.1086/651257>
-    approaches to determine the presence and type of mediation. Supports
+    the approaches of Baron and Kenny (1986) <doi:10.1037/0022-3514.51.6.1173>,
+    as adapted for SEM by Iacobucci et al. (2007)
+    <doi:10.1016/S1057-7408(07)70020-7>, and of Zhao, Lynch & Chen (2010)
+    <doi:10.1086/651257> to determine the presence and type of mediation. Supports
     covariance-based SEM, partial least squares SEM, Bayesian SEM, and
     moderated mediation and mediated moderation models. Tests indirect
     effects with the Sobel, Delta, Monte-Carlo, and bootstrap methods or,

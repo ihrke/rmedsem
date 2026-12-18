@@ -40,7 +40,7 @@ Note: For models estimated with `blavaan`, the package uses posterior estimates.
 
 ### References 
 
-- Iacobucci, D., Saldanha, N., & Deng, X. (2007). A Mediation on Mediation: Evidence That Structural Equation Models Perform Better Than Regressions. Journal of Consumer Psychology, 17(2), 140-154.
+- Iacobucci, D., Saldanha, N., & Deng, X. (2007). A Meditation on Mediation: Evidence That Structural Equations Models Perform Better Than Regressions. Journal of Consumer Psychology, 17(2), 139-153.
 - Jose, P. E. (2013). Doing Statistical Mediation & Moderation.  London: Guilford.
 - MacKinnon, D. P. (2008). Introduction to statistical mediation analysis. New York: Lawrence Erlbaum.
 - Zhao, X., Lynch, J. G. Jr., & Chen, Q. (2010). Reconsidering Baron and Kenny: Myths and Truths about Mediation Analysis. Journal of Consumer Research, 37(August), 197-206.

@@ -8,8 +8,9 @@ utils::globalVariables(c(
 #'
 #' Tests the indirect effect of an independent variable X on a dependent
 #' variable Y through a mediator M in a fitted structural equation model
-#' (SEM), and determines the type of mediation using the Baron and Kenny
-#' (1986) and/or Zhao, Lynch & Chen (2010) approaches. Models estimated with
+#' (SEM), and determines the type of mediation using the approach of Baron
+#' and Kenny (1986), as adapted for SEM by Iacobucci et al. (2007), and/or
+#' the approach of Zhao, Lynch & Chen (2010). Models estimated with
 #' \pkg{lavaan} (covariance-based SEM), \pkg{cSEM} and \pkg{plssem}
 #' (PLS-SEM), \pkg{blavaan} (Bayesian SEM) and \pkg{modsem} (models with
 #' latent interactions) are supported; further packages can be added (see
@@ -41,8 +42,14 @@ utils::globalVariables(c(
 #' @param med a string, the name of the mediator (M)
 #' @param dep a string, the name of the dependent variable (Y)
 #' @param approach approach(es) to determine the type of mediation: `"bk"`
-#'   (Baron and Kenny), `"zlc"` (Zhao, Lynch & Chen), or both (default).
-#'   Ignored for posterior summaries (`blavaan`).
+#'   (Baron and Kenny, as adapted for SEM by Iacobucci et al., 2007: the
+#'   total effect of X on Y is not required to be significant, and the
+#'   indirect effect is tested with the Sobel test), `"zlc"` (Zhao, Lynch &
+#'   Chen), or both (default). Ignored for posterior summaries (`blavaan`).
+#'   If a test needed for the decision is not available (e.g. a missing
+#'   p-value), the type is `"indeterminate"`. The types describe the result
+#'   of the procedures: a nonsignificant effect is no evidence that the
+#'   effect is zero.
 #' @param p.threshold a number between 0 and 1, the significance threshold
 #'   (default 0.05). A path is significant if its p-value is smaller than the
 #'   threshold (a p-value equal to the threshold counts as not significant).
@@ -165,6 +172,7 @@ utils::globalVariables(c(
 #'     of each mediation path (from the parameter table).}
 #'   \item{`nboot`, `mcreps`}{number of (usable) bootstrap and
 #'     Monte-Carlo samples, if used.}
+#'   \item{`ndraws`}{number of posterior draws (Bayesian models).}
 #'   \item{`nboot.requested`}{number of requested bootstrap samples,
 #'     including failed or inadmissible ones; if fewer than 90% of them are
 #'     usable, a warning is given.}
@@ -224,6 +232,11 @@ utils::globalVariables(c(
 #' distinction in social psychological research: Conceptual, strategic, and
 #' statistical considerations. *Journal of Personality and Social
 #' Psychology*, 51(6), 1173--1182. \doi{10.1037/0022-3514.51.6.1173}
+#'
+#' Iacobucci, D., Saldanha, N., & Deng, X. (2007). A meditation on mediation:
+#' Evidence that structural equations models perform better than regressions.
+#' *Journal of Consumer Psychology*, 17(2), 139--153.
+#' \doi{10.1016/S1057-7408(07)70020-7}
 #'
 #' Lachowicz, M. J., Preacher, K. J., & Kelley, K. (2018). A novel measure of
 #' effect size for mediation analysis. *Psychological Methods*, 23(2),
@@ -431,13 +444,16 @@ rmedsem <- function(mod, indep, med, dep,
   significant <- if (!bayes)
     vapply(names(methods), \(m) test_significant(methods[[m]], m, effects$indirect,
                                                   est, draws, p.threshold), logical(1))
+  # posterior summaries keep the probabilities of a positive and negative effect
+  keep <- function(r, cols) r[intersect(c(cols, "pvpos", "pvneg"), names(r))]
   if (bayes) {
-    direct <- etest(effects$direct)[c("coef", "se", "pval", "lower", "upper")]
+    direct <- keep(etest(effects$direct), c("coef", "se", "pval", "lower", "upper"))
   } else {
     direct <- wald_test(est$coef[["c"]], est$se[["c"]], level)
     direct <- c(direct[c("coef", "se")], pval=est$pvalue[["c"]], direct[c("lower", "upper")])
   }
-  total <- etest(effects$total)[c("coef", "se", "lower", "upper")]
+  total <- if (bayes) keep(etest(effects$total), c("coef", "se", "lower", "upper"))
+           else etest(effects$total)[c("coef", "se", "lower", "upper")]
 
   res <- list(package=struct$package, standardized=est$standardized,
               nobs=med_nobs(mod), ci.level=level,
@@ -493,6 +509,8 @@ rmedsem <- function(mod, indep, med, dep,
   }
   if ("montc" %in% names(methods))
     res$mcreps <- mcreps
+  if (bayes)
+    res$ndraws <- nrow(draws)
   class(res) <- "rmedsem"
   res
 }

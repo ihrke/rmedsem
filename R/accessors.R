@@ -142,6 +142,10 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' `confint()` their confidence (or, for `blavaan` models, credible)
 #' intervals, and `nobs()` the number of observations. `as.data.frame()`
 #' returns the estimates of the indirect effect for all estimation methods.
+#' For moderated mediation, all of them also contain the moderation effects
+#' (`indirect.moderation`, IE(1) - IE(0); `indirect.slope`, if both a and b
+#' are moderated; `direct.moderation`, if the direct path is moderated; and
+#' `total.moderation`), tested with the method in `object$effect.method`.
 #'
 #' The indirect effect is estimated with several methods (see
 #' `object$est.methods`), which all give the same point estimate but
@@ -162,7 +166,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' @param method estimation method for the indirect effect, one of
 #'   `object$est.methods` (e.g., `"sobel"`, `"delta"`, `"montc"`, `"boot"` or
 #'   `"bayes"`); see section 'Extracting results' for the default
-#' @param parm character vector; a subset of `c("indirect", "direct", "total")`
+#' @param parm character vector; a subset of the names of `coef(object)`,
+#'   e.g. `c("indirect", "direct", "total")`
 #' @param level the confidence level. The intervals are computed by
 #'   [rmedsem()] (argument `ci.two.tailed`), so `level` can only be used to
 #'   check that the stored intervals have the requested level.
@@ -180,15 +185,25 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #'     fitted with `hdi = TRUE`, `"HDI"`.}
 #'   \item{`p.threshold`}{the p-value threshold (`NULL` if the type of
 #'     mediation was not classified, e.g. for `blavaan` models).}
-#'   \item{`effects`}{a data frame with columns `effect`, `method`,
-#'     `estimate`, `se`, `zval`, `pval`, `lower` and `upper`; `NA` where a
-#'     quantity is not available. For `blavaan` models, `pval` is the
-#'     posterior probability of the opposite sign.}
+#'   \item{`effects`}{a data frame with columns `effect` (`"indirect"`,
+#'     `"direct"`, `"total"` and, for moderated mediation, the moderation
+#'     effects, see section 'Extracting results'), `method`, `estimate`,
+#'     `se`, `zval`, `pval`, `lower` and `upper`; `NA` where a quantity is
+#'     not available. For Bayesian models, `se` is the posterior standard
+#'     deviation, `pval` the posterior probability of the opposite sign,
+#'     and the additional columns `pvpos` and `pvneg` are the posterior
+#'     probabilities of a positive and a negative effect.}
+#'   \item{`posterior`}{whether the results are posterior summaries.}
+#'   \item{`moderator`}{the moderator, or `NULL`.}
 #'   \item{`mediation`}{a list with elements `bk` and `zlc` giving the type
 #'     of mediation (`NULL` if the approach was not requested). `bk` is one
-#'     of `"none"`, `"complete"` or `"partial"`; `zlc` is one of
-#'     `"indirect-only"`, `"direct-only"`, `"no-effect"`, `"complementary"`
-#'     or `"competitive"`.}
+#'     of `"none"`, `"complete"`, `"partial"` or `"indeterminate"`; `zlc` is
+#'     one of `"indirect-only"`, `"direct-only"`, `"no-effect"`,
+#'     `"complementary"`, `"competitive"` or `"indeterminate"`. A type is
+#'     indeterminate if a test needed for the decision is not available
+#'     (e.g. a missing p-value).}
+#'   \item{`indeterminate`}{descriptions of the missing tests for
+#'     indeterminate types.}
 #'   \item{`zlc.method`}{the estimation method used for the Zhao, Lynch &
 #'     Chen approach.}
 #'   \item{`effect.size`}{a named numeric vector with the requested effect
@@ -199,7 +214,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' }
 #'
 #' `coef()` returns a named numeric vector with elements `indirect`,
-#' `direct` and `total`.
+#' `direct` and `total` and, for moderated mediation, the moderation
+#' effects.
 #'
 #' `confint()` returns a matrix with one row per effect and columns giving
 #' the lower and upper limits, labelled by their probabilities (e.g.,
@@ -209,7 +225,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #' `nobs()` returns an integer.
 #'
 #' `as.data.frame()` returns a data frame with one row per estimation method
-#' of the indirect effect and columns `package`, `method` and the estimates
+#' of the indirect effect (and, for moderated mediation, one row per
+#' moderation effect) and columns `package`, `effect`, `method` and the estimates
 #' stored for that method (`coef`, `se`, `zval`, `pval`, `lower` and `upper`;
 #' `blavaan` results additionally contain the posterior probabilities `pvpos`
 #' and `pvneg` and the evidence ratios `ERpos` and `ERneg`).
@@ -249,6 +266,8 @@ summary.rmedsem <- function(object, ...) {
   cl <- classification(object)
   bk <- if (!is.null(cl$bk)) sub("^partial_.*", "partial", cl$bk)
   zlc <- cl$zlc
+  indeterminate <- c(bk=if (identical(bk, "indeterminate")) indeterminate_text(object, "bk"),
+                     zlc=if (identical(zlc, "indeterminate")) indeterminate_text(object, "zlc"))
   es <- object$effect.size
   effect.size <- c(RIT=es$RIT$es, RID=es$RID$es,
                    upsilon=es$upsilon$adjusted,
@@ -265,9 +284,12 @@ summary.rmedsem <- function(object, ...) {
     nobs         = object$nobs,
     ci.level     = object$ci.level,
     ci.type      = ci_type(object),
+    posterior    = is_bayes(object),
+    moderator    = if (isTRUE(object$moderation$has.moderator)) object$moderation$moderator,
     p.threshold  = if (length(object$med.approach) > 0) object$med.data$sig_thresh,
     effects      = effects_table(object),
     mediation    = list(bk=bk, zlc=zlc),
+    indeterminate = indeterminate,
     zlc.method   = if (!is.null(zlc)) zlc_method(object),
     effect.size  = effect.size,
     effect.size.problems = if (is.null(problems)) character(0) else problems,
@@ -280,26 +302,41 @@ summary.rmedsem <- function(object, ...) {
 print.summary.rmedsem <- function(x, digits = 3, ...) {
   check_count(digits, "digits", max=15)
   cat(with(x$vars, sprintf("Mediation analysis: '%s' -> '%s' -> '%s'\n", indep, med, dep)))
-  cat(sprintf("Estimated with '%s' (%s)%s\n\n", x$package,
+  cat(sprintf("Estimated with '%s' (%s)%s\n", x$package,
               ifelse(x$standardized, "standardized", "unstandardized"),
               if (is.null(x$nobs)) "" else sprintf(", N = %d", as.integer(x$nobs))))
+  if (!is.null(x$moderator))
+    cat_wrapped(sprintf(paste("Moderator: '%s'; the indirect, direct and total effects are",
+                              "those at %s = 0, the moderation effects their changes from",
+                              "%s = 0 to 1."), x$moderator, x$moderator, x$moderator), 0)
+  cat("\n")
 
   eff <- x$effects
-  labs <- ifelse(is.na(eff$method), eff$effect,
-                 sprintf("%s (%s)", eff$effect, method_label(eff$method)))
-  substr(labs, 1, 1) <- toupper(substr(labs, 1, 1))
+  labels <- c(indirect="Indirect", direct="Direct", total="Total",
+              indirect.moderation="Indirect moderation",
+              indirect.slope=sprintf("Indirect slope (%s = 0)", x$moderator),
+              direct.moderation="Direct moderation", total.moderation="Total moderation")
+  labs <- ifelse(eff$effect %in% names(labels), labels[eff$effect], eff$effect)
+  labs <- ifelse(eff$effect == "indirect" & !is.na(eff$method),
+                 sprintf("%s (%s)", labs, method_label(eff$method)), labs)
   fmt <- function(v) format_fixed(v, digits)
-  bayes <- "bayes" %in% eff$method
-  # Bayesian tail probabilities are estimated from samples: no "< eps" notation
-  fmt_p <- function(v) ifelse(is.na(v), "",
-                              if (bayes) format_fixed(v, digits)
-                              else format.pval(v, digits=digits))
-  tab <- data.frame(Estimate=fmt(eff$estimate), `Std. Err.`=fmt(eff$se),
-                    `z-value`=fmt(eff$zval), `p-value`=fmt_p(eff$pval),
-                    Lower=fmt(eff$lower), Upper=fmt(eff$upper),
-                    row.names=labs, check.names=FALSE)
-  ci.level <- if (is.null(x$ci.level)) 0.95 else x$ci.level
-  cat(sprintf("Effects (%s %s):\n", format_percent(ci.level), ci_type(x)))
+  fmt_p <- function(v) ifelse(is.na(v), "", format_p(v, digits))
+  bayes <- isTRUE(x$posterior) || "bayes" %in% eff$method
+  tab <- if (bayes)
+    data.frame(Estimate=fmt(eff$estimate), `Post. SD`=fmt(eff$se),
+               `P(>0)`=fmt(eff$pvpos), `P(<0)`=fmt(eff$pvneg),
+               Lower=fmt(eff$lower), Upper=fmt(eff$upper),
+               row.names=labs, check.names=FALSE)
+  else
+    data.frame(Estimate=fmt(eff$estimate), `Std. Err.`=fmt(eff$se),
+               `z-value`=fmt(eff$zval), `p-value`=fmt_p(eff$pval),
+               Lower=fmt(eff$lower), Upper=fmt(eff$upper),
+               row.names=labs, check.names=FALSE)
+  cat(sprintf("Effects (%s):\n",
+              if (bayes && ci_type(x) == "CI")
+                sprintf("%s credible interval", format_percent(if (is.null(x$ci.level)) 0.95
+                                                                else x$ci.level))
+              else ci_label(x)))
   print(tab)
   if (length(x$other.routes) > 0)
     cat(strwrap(sprintf(paste("Note: 'Total' is a * b + c for '%s' only; the model has other",
@@ -307,24 +344,28 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
                         x$vars$med, x$vars$indep, x$vars$dep,
                         paste(x$other.routes, collapse=", ")), width=80), sep="\n")
   if (bayes)
-    cat("For Bayesian estimates, 'p-value' is the posterior probability of",
-        "the opposite sign.\n", sep="\n")
+    cat("Posterior means, standard deviations and probabilities of a positive (P(>0))",
+        "and negative (P(<0)) effect.\n", sep="\n")
 
   if (!is.null(x$mediation$bk) || !is.null(x$mediation$zlc)) {
     cat(sprintf("\nType of mediation (significant: p < %s):\n", format(x$p.threshold)))
     if (!is.null(x$mediation$bk))
-      cat(sprintf("  Baron & Kenny:      %s\n",
-                  switch(x$mediation$bk, none="no mediation",
-                         complete="complete mediation", partial="partial mediation")))
+      cat(sprintf("  Baron & Kenny (Iacobucci et al., 2007): %s\n",
+                  switch(x$mediation$bk, none="no evidence of mediation",
+                         complete="complete mediation", partial="partial mediation",
+                         indeterminate="indeterminate")))
     if (!is.null(x$mediation$zlc))
-      cat(sprintf("  Zhao, Lynch & Chen: %s\n                      (indirect effect: %s CI of %s excludes 0)\n",
+      cat(sprintf("  Zhao, Lynch & Chen: %s\n    (indirect effect significant if the %s CI of %s excludes 0)\n",
                   switch(x$mediation$zlc,
-                         "indirect-only"="indirect-only mediation (full mediation)",
-                         "direct-only"="direct-only nonmediation (no mediation)",
-                         "no-effect"="no-effect nonmediation (no mediation)",
-                         complementary="complementary mediation (partial mediation)",
-                         competitive="competitive mediation (partial mediation)"),
+                         "indirect-only"="indirect-only (full) mediation",
+                         "direct-only"="direct-only nonmediation (no evidence of mediation)",
+                         "no-effect"="no-effect nonmediation (no evidence of mediation)",
+                         complementary="complementary (partial) mediation",
+                         competitive="competitive (partial) mediation",
+                         indeterminate="indeterminate"),
                   format_percent(1 - x$p.threshold), method_label(x$zlc.method)))
+    for (txt in x$indeterminate)
+      cat_wrapped(txt, 4)
   }
 
   if (length(x$effect.size) > 0) {
@@ -336,28 +377,62 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
     for (i in seq_along(es)) {
       cat(sprintf("  %s = %s\n", names(es)[i], format_fixed(es[[i]], digits)))
       if (names(x$effect.size)[i] %in% names(problems))
-        cat(sprintf("      (not interpreted: %s)\n", problems[[names(x$effect.size)[i]]]))
+        cat_wrapped(sprintf("(not interpreted: %s)", problems[[names(x$effect.size)[i]]]), 6)
     }
   }
   cat("\n")
   invisible(x)
 }
 
-#' Table of Indirect, Direct and Total Effects
+#' Moderation effects of an rmedsem object
+#' @param res an `rmedsem` object
+#' @return a named list (possibly empty) with elements
+#'   `indirect.moderation` (IE(1) - IE(0)), `indirect.slope` (if both a and b
+#'   are moderated), `direct.moderation` (if X:W -> Y is in the model) and
+#'   `total.moderation`; each a list with `coef`, `se`, `pval`, `lower` and
+#'   `upper`
+#' @noRd
+moderation_list <- function(res){
+  m <- res$moderation
+  if (!isTRUE(m$has.moderator))
+    return(list())
+  dir <- m$coefs$doi
+  Filter(Negate(is.null), list(
+    indirect.moderation=m$indirect.effect,
+    indirect.slope=m$indirect.slope,
+    direct.moderation=if (!is.null(dir) && !(dir$coef == 0 && dir$se == 0)) dir,
+    total.moderation=m$total.effect))
+}
+
+
+#' Table of Indirect, Direct, Total and Moderation Effects
 #' @param res an `rmedsem` object
 #' @return a data frame, see `summary.rmedsem()`
 #' @noRd
 effects_table <- function(res){
   get_num <- function(v, n) if (n %in% names(v)) unname(v[[n]]) else NA_real_
-  row <- function(effect, method, v)
-    data.frame(effect=effect, method=method,
-               estimate=get_num(v, "coef"), se=get_num(v, "se"),
-               zval=get_num(v, "zval"), pval=get_num(v, "pval"),
-               lower=get_num(v, "lower"), upper=get_num(v, "upper"))
+  bayes <- is_bayes(res)
+  row <- function(effect, method, v) {
+    r <- data.frame(effect=effect, method=method,
+                    estimate=get_num(v, "coef"), se=get_num(v, "se"),
+                    zval=get_num(v, "zval"), pval=get_num(v, "pval"),
+                    lower=get_num(v, "lower"), upper=get_num(v, "upper"))
+    if (bayes) {
+      r$pvpos <- get_num(v, "pvpos")
+      r$pvneg <- get_num(v, "pvneg")
+    }
+    r
+  }
+  mods <- moderation_list(res)
+  mod.method <- if (is.null(res$effect.method)) zlc_method(res) else res$effect.method
   do.call(rbind, c(
     lapply(res$est.methods, \(m) row("indirect", m, res[[m]])),
     list(row("direct", NA_character_, res$direct.effect),
-         row("total", NA_character_, res$total.effect))))
+         row("total", NA_character_, res$total.effect)),
+    # the moderated direct path is a path estimate, not tested with a method
+    lapply(names(mods), \(n) row(n, if (n == "direct.moderation") NA_character_ else mod.method,
+                                 unlist(mods[[n]][c("coef", "se", "pval",
+                                                                  "lower", "upper")])))))
 }
 
 #' Resolve the Estimation Method for Accessor Functions
@@ -380,9 +455,11 @@ resolve_method <- function(res, method){
 #' @export
 coef.rmedsem <- function(object, method=NULL, ...){
   method <- resolve_method(object, method)
+  mods <- moderation_list(object)
   c(indirect=unname(object[[method]][["coef"]]),
     direct=unname(object$direct.effect[["coef"]]),
-    total=unname(object$total.effect[["coef"]]))
+    total=unname(object$total.effect[["coef"]]),
+    vapply(mods, \(e) e$coef, numeric(1)))
 }
 
 #' @rdname rmedsem-methods
@@ -397,9 +474,11 @@ confint.rmedsem <- function(object, parm, level=NULL, method=NULL, ...){
                           "Re-run rmedsem() with ci.two.tailed = %s."),
                    format(stored), format(level)), call.=FALSE)
   }
+  mods <- moderation_list(object)
   ci <- rbind(indirect=unname(object[[method]][c("lower", "upper")]),
               direct=unname(object$direct.effect[c("lower", "upper")]),
-              total=unname(object$total.effect[c("lower", "upper")]))
+              total=unname(object$total.effect[c("lower", "upper")]),
+              do.call(rbind, lapply(mods, \(e) c(e$lower, e$upper))))
   if (ci_type(object) == "HDI") {
     colnames(ci) <- c("lower", "upper")
   } else {
@@ -408,7 +487,8 @@ confint.rmedsem <- function(object, parm, level=NULL, method=NULL, ...){
   }
   if (!missing(parm)) {
     if (!is.character(parm) || !all(parm %in% rownames(ci)))
-      stop("'parm' must be a subset of 'indirect', 'direct', 'total'.", call.=FALSE)
+      stop(sprintf("'parm' must be a subset of %s.",
+                   paste(sprintf("'%s'", rownames(ci)), collapse=", ")), call.=FALSE)
     ci <- ci[parm, , drop=FALSE]
   }
   ci
@@ -429,7 +509,8 @@ nobs.rmedsem <- function(object, ...){
 #' \describe{
 #'   \item{`plot_coef()`}{A coefficient plot of the indirect effect (for each
 #'     estimation method), the direct effect and the total effect, with their
-#'     confidence (or credible) intervals.}
+#'     confidence (or credible) intervals. The subtitle gives the interval
+#'     level and whether the effects are standardized.}
 #'   \item{`plot_effect()`}{A bar chart of the indirect, direct and total
 #'     effects (with their signs), with a caption describing the proportion
 #'     of the total effect that is mediated (RIT) where it can be interpreted.
@@ -477,6 +558,22 @@ as.data.frame.rmedsem <- function(x, ...){
   cols <- unique(unlist(lapply(res$est.methods, \(m) names(res[[m]]))))
   est <- t(vapply(res$est.methods, \(m) unname(res[[m]][cols]), numeric(length(cols))))
   colnames(est) <- cols
-  data.frame(package=res$package, method=res$est.methods, est,
-             row.names=NULL, check.names=FALSE)
+  out <- data.frame(package=res$package, effect="indirect", method=res$est.methods, est,
+                    row.names=NULL, check.names=FALSE)
+  mods <- moderation_list(res)
+  if (length(mods) > 0) {
+    mod.method <- if (is.null(res$effect.method)) zlc_method(res) else res$effect.method
+    rows <- lapply(names(mods), \(n) {
+      r <- out[1, ]
+      r[, cols] <- NA
+      r$effect <- n
+      r$method <- if (n == "direct.moderation") NA_character_ else mod.method
+      for (k in intersect(c("coef", "se", "pval", "lower", "upper"), cols))
+        r[[k]] <- mods[[n]][[k]]
+      r
+    })
+    out <- rbind(out, do.call(rbind, rows))
+    rownames(out) <- NULL
+  }
+  out
 }

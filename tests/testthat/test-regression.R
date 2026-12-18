@@ -83,7 +83,10 @@ for (name in names(regression_cases)) {
     tol <- backend_tol[[name]]
     for (el in setdiff(ref$est.methods, c(stochastic[[name]], changed[[name]])))
       expect_close(new[[el]], ref[[el]], tol, el)
-    expect_close(new$direct.effect, ref$direct.effect, tol, "direct.effect")
+    # posterior summaries of the direct effect also store the probabilities of
+    # a positive and negative effect since 1.2.0
+    expect_close(new$direct.effect[names(ref$direct.effect)], ref$direct.effect, tol,
+                 "direct.effect")
     # RIT was |ind| / |ind + dir| in 1.1.1; it is signed and stores the
     # standardized total effect since 1.2.0
     if (!is.null(new$effect.size$RIT))
@@ -98,7 +101,8 @@ for (name in names(regression_cases)) {
     # the point estimate of the total effect is deterministic, except for
     # the Monte-Carlo mean used by lavaan and modsem in 1.1.1
     total_tol <- if ("total.effect" %in% stochastic[[name]]) max(0.05, tol) else tol
-    expect_close(new$total.effect, ref$total.effect, total_tol, "total.effect")
+    expect_close(new$total.effect[names(ref$total.effect)], ref$total.effect, total_tol,
+                 "total.effect")
     for (el in setdiff(intersect(ref$est.methods, stochastic[[name]]), changed[[name]]))
       expect_close(new[[el]], ref[[el]], max(0.05, tol), el)
 

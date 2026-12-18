@@ -79,6 +79,26 @@ the comments of the editor of the Journal of Statistical Software.
   effects are those at W = 0. If both a and b are moderated, the slope of the
   indirect effect at W = 0 is reported in addition (new element
   `moderation$indirect.slope` and effect `index.slope` of `med_effects()`).
+* The type of mediation is `"indeterminate"` if a test needed for the
+  decision is not available (e.g. a missing p-value), with the missing test
+  in the output. Before, a missing p-value counted as not significant.
+* The printed conclusions are worded as classifications ("classified as
+  partial mediation", "no evidence of mediation") instead of "there is no
+  mediation" or "the mediation is complete", and the Baron and Kenny
+  approach is described as adapted for SEM by Iacobucci et al. (2007).
+* `print()` shows the sample size, the interval level (e.g. "95% CI"), the
+  numbers of Monte-Carlo, bootstrap and posterior samples, the threshold,
+  and for moderated mediation the moderator value (0) of the reported
+  effects. `digits` applies to all sections, and p-values have the same
+  format everywhere (never `p = 0.000`).
+* `summary()`, `coef()`, `confint()` and `as.data.frame()` contain the
+  moderation effects (`indirect.moderation`, `indirect.slope`,
+  `direct.moderation`, `total.moderation`); `as.data.frame()` has a new
+  column `effect`. For Bayesian models, `summary()` prints posterior SDs and
+  P(>0) and P(<0) instead of "Std. Err.", "z-value" and "p-value".
+* The coefficient plot has one row per estimate (before, the estimates of
+  many methods could overlap), shows the interval level and whether the
+  effects are standardized, and uses colour-blind safe colours.
 * All Monte-Carlo results of one analysis (indirect, total and moderation
   effects) are computed from the same Monte-Carlo draws.
   `med_test_montecarlo()` has a new argument `theta` for draws made

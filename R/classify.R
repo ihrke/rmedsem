@@ -26,23 +26,64 @@ default_zlc_method <- function(methods){
 }
 
 
+#' Significance of a p-value
+#' @param p a p-value or `NA`
+#' @param threshold the threshold
+#' @return `TRUE` if `p` is strictly smaller than the threshold, `FALSE` if
+#'   not, `NA` if `p` is missing
+#' @noRd
+p_significant <- function(p, threshold){
+  if (is.null(p) || length(p) != 1 || is.na(p)) NA else p < threshold
+}
+
+
+#' Tests used by a classification that are not available
+#' @param res an `rmedsem` object
+#' @param approach `"bk"` or `"zlc"`
+#' @return character vector of descriptions of the tests whose result is
+#'   missing (empty if all are available)
+#' @noRd
+missing_tests <- function(res, approach){
+  d <- res$med.data
+  thr <- d$sig_thresh
+  if (approach == "bk") {
+    tests <- list("STEP 1 (X -> M)"=p_significant(d$pvals$moi, thr),
+                  "STEP 2 (M -> Y)"=p_significant(d$pvals$dom, thr),
+                  "STEP 3 (X -> Y)"=p_significant(d$pvals$doi, thr),
+                  "the Sobel test"=p_significant(res$sobel[["pval"]], thr))
+  } else {
+    tests <- list("the test of the indirect effect"=indirect_significant(res, zlc_method(res)),
+                  "STEP 1 (X -> Y)"=p_significant(d$pvals$doi, thr))
+  }
+  names(tests)[vapply(tests, is.na, logical(1))]
+}
+
+
 #' Type of Mediation According to Baron and Kenny
 #'
-#' A p-value is considered significant if it is strictly smaller than the
-#' threshold; a p-value equal to the threshold (or `NA`) is not significant.
+#' The procedure of Baron and Kenny (1986) as adapted for SEM by Iacobucci
+#' et al. (2007): the total effect of X on Y is not required to be
+#' significant. A p-value is considered significant if it is strictly
+#' smaller than the threshold. If a test needed for the decision is not
+#' available (`NA`), the type is `"indeterminate"`.
 #' @param res an `rmedsem` object with elements `med.data` and `sobel`
 #' @return one of `"none"` (STEP 1 or STEP 2 not significant), `"complete"`
 #'   (Sobel significant, STEP 3 not), `"partial"` (all significant),
-#'   `"partial_sobel_ns"` (STEP 3 significant, Sobel not) or
-#'   `"partial_all_ns"` (neither STEP 3 nor Sobel significant)
+#'   `"partial_sobel_ns"` (STEP 3 significant, Sobel not),
+#'   `"partial_all_ns"` (neither STEP 3 nor Sobel significant) or
+#'   `"indeterminate"`
 #' @noRd
 bk_type <- function(res){
   d <- res$med.data
-  sig <- function(p) isTRUE(p < d$sig_thresh)
-  if (!sig(d$pvals$moi) || !sig(d$pvals$dom))
+  thr <- d$sig_thresh
+  s1 <- p_significant(d$pvals$moi, thr)
+  s2 <- p_significant(d$pvals$dom, thr)
+  if (isFALSE(s1) || isFALSE(s2))
     return("none")
-  sobel.sig <- sig(res$sobel[["pval"]])
-  step3.sig <- sig(d$pvals$doi)
+  sobel.sig <- p_significant(res$sobel[["pval"]], thr)
+  step3.sig <- p_significant(d$pvals$doi, thr)
+  if (anyNA(c(s1, s2, sobel.sig, step3.sig)))
+    return("indeterminate")
   if (sobel.sig && !step3.sig) "complete"
   else if (sobel.sig && step3.sig) "partial"
   else if (step3.sig) "partial_sobel_ns"
@@ -56,13 +97,13 @@ bk_type <- function(res){
 #' zero, see `test_significant()`) if present, otherwise the p-value.
 #' @param res an `rmedsem` object
 #' @param method a method name
-#' @return a logical
+#' @return a logical, `NA` if the test is not available
 #' @noRd
 indirect_significant <- function(res, method){
   if (!is.null(res$significant) && method %in% names(res$significant))
-    isTRUE(res$significant[[method]])
+    as.logical(res$significant[[method]])
   else
-    isTRUE(res[[method]][["pval"]] < res$med.data$sig_thresh)
+    p_significant(res[[method]][["pval"]], res$med.data$sig_thresh)
 }
 
 
@@ -72,17 +113,19 @@ indirect_significant <- function(res, method){
 #' `zlc_method()`: it is significant if the interval of that method at level
 #' `1 - p.threshold` excludes zero (see `indirect_significant()`). The
 #' direct effect is significant if its p-value is strictly smaller than the
-#' threshold; a p-value equal to the threshold (or `NA`) is not significant.
+#' threshold. If one of the tests is not available, the type is
+#' `"indeterminate"`.
 #' @param res an `rmedsem` object with element `med.data`
 #' @return one of `"indirect-only"`, `"direct-only"`, `"no-effect"`,
-#'   `"complementary"` or `"competitive"`
+#'   `"complementary"`, `"competitive"` or `"indeterminate"`
 #' @noRd
 zlc_type <- function(res){
   d <- res$med.data
-  sig <- function(p) isTRUE(p < d$sig_thresh)
   ind.sig <- indirect_significant(res, zlc_method(res))
-  dir.sig <- sig(d$pvals$doi)
-  if (ind.sig && !dir.sig) "indirect-only"
+  dir.sig <- p_significant(d$pvals$doi, d$sig_thresh)
+  if (anyNA(c(ind.sig, dir.sig)))
+    "indeterminate"
+  else if (ind.sig && !dir.sig) "indirect-only"
   else if (!ind.sig && dir.sig) "direct-only"
   else if (!ind.sig && !dir.sig) "no-effect"
   else if (with(d$coefs, moi*dom*doi) > 0) "complementary"

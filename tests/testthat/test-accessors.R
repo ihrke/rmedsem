@@ -84,8 +84,8 @@ test_that("print.summary.rmedsem prints compact output", {
   expect_true(any(grepl("Mediation analysis: 'math' -> 'read' -> 'science'", output)))
   expect_true(any(grepl("N = 200", output)))
   expect_true(any(grepl("^Indirect \\(Monte-Carlo\\)", output)))
-  expect_true(any(grepl("Baron & Kenny: +partial mediation", output)))
-  expect_true(any(grepl("complementary mediation", output)))
+  expect_true(any(grepl("Baron & Kenny \\(Iacobucci et al., 2007\\): partial mediation", output)))
+  expect_true(any(grepl("complementary \\(partial\\) mediation", output)))
   expect_output(print(summary(out)), "Effect sizes")
   expect_error(print(s, digits = 0), "'digits'")
 })
@@ -197,4 +197,27 @@ test_that("plot.rmedsem produces ggplot objects", {
 
   p2 <- plot(out, type = "effect")
   expect_s3_class(p2, "ggplot")
+})
+
+test_that("the coefficient plot shows the estimates, interval level and scale", {
+  mod <- fit_hsbdemo()
+  set.seed(1)
+  out <- rmedsem(mod, indep = "math", med = "read", dep = "science", ci.two.tailed = 0.9)
+  p <- plot_coef(out)
+  b <- ggplot2::ggplot_build(p)
+  d <- b$data[[2]]
+  # one row per estimate, no overlapping positions
+  expect_equal(nrow(d), length(out$est.methods) + 2)
+  expect_equal(anyDuplicated(d$y), 0)
+  expect_equal(sort(d$x), sort(c(sapply(out$est.methods, \(m) out[[m]][["coef"]]),
+                                 out$direct.effect[["coef"]], out$total.effect[["coef"]])),
+               ignore_attr = TRUE)
+  expect_match(p$labels$subtitle, "90% CI, standardized")
+  # many user-defined methods: still one row each
+  f <- function(effect, est, draws, level, ...) med_test_delta(effect, est, draws, level)
+  inf <- c(list("sobel", "delta", "montc"), setNames(rep(list(f), 5), paste0("m", 1:5)))
+  out <- rmedsem(mod, indep = "math", med = "read", dep = "science", inference = inf)
+  d <- ggplot2::ggplot_build(plot_coef(out))$data[[2]]
+  expect_equal(anyDuplicated(d$y), 0)
+  expect_equal(nrow(d), 10)
 })

@@ -79,7 +79,7 @@ test_that("blavaan: print table rows match the stored values", {
   row <- function(lab) trimws(sub(lab, "", output[startsWith(output, lab)], fixed = TRUE))
   expect_equal(as.numeric(row("P(>0)")), unname(out$bayes["pvpos"]), tolerance = 1e-3)
   expect_equal(as.numeric(row("P(<0)")), unname(out$bayes["pvneg"]), tolerance = 1e-3)
-  ci <- as.numeric(strsplit(gsub("\\[|\\]", "", row("CI")), ",")[[1]])
+  ci <- as.numeric(strsplit(gsub("\\[|\\]", "", row("95% CI")), ",")[[1]])
   expect_equal(ci, unname(out$bayes[c("lower", "upper")]), tolerance = 1e-2)
   expect_false(any(grepl("Baron and Kenny", output)))
   expect_equal(output[length(output)], "")
@@ -107,7 +107,12 @@ test_that("blavaan: summary, coef, confint, nobs and as.data.frame work", {
   expect_s3_class(s, "summary.rmedsem")
   expect_equal(s$effects$method[1], "bayes")
   expect_null(s$mediation$bk)
-  expect_output(print(s), "posterior probability")
+  expect_output(print(s), "90% credible interval")
+  expect_output(print(s), "Post. SD +P\\(>0\\) +P\\(<0\\)")
+  expect_false(any(grepl("z-value", capture.output(print(s)))))
+  # the probabilities of the direct effect are those of its posterior draws
+  expect_equal(s$effects$pvpos[s$effects$effect == "direct"],
+               unname(out$direct.effect[["pvpos"]]))
 
   expect_equal(coef(out)[["indirect"]], unname(out$bayes["coef"]))
   expect_equal(colnames(confint(out)), c("5 %", "95 %"))
@@ -137,7 +142,7 @@ test_that("blavaan: hdi switches between equal-tailed intervals and HDI", {
   expect_equal(out_ci$ci.type, "CI")
   expect_equal(out_hdi$ci.type, "HDI")
   expect_equal(colnames(confint(out_hdi)), c("lower", "upper"))
-  expect_true(any(grepl("^HDI ", capture.output(print(out_hdi)))))
+  expect_true(any(grepl("^95% HDI ", capture.output(print(out_hdi)))))
   expect_output(print(summary(out_hdi)), "95% HDI")
   expect_error(rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65", hdi = NA),
                "'hdi'")

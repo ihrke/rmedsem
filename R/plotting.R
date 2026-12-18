@@ -59,30 +59,29 @@ plot_coef <- function(res){
   d <- do.call(rbind, c(
     lapply(res$est.methods, \(m) row(m, "indirect", res[[m]])),
     list(row(NA, "direct", res$direct.effect), row(NA, "total", res$total.effect))))
-  ymet <- as.numeric(factor(d$method))
-  ymet[is.na(ymet)] <- 0
-  d$var <- ifelse(is.na(d$method), d$effect,
-                  sprintf("%s (%s)", d$effect, method_label(d$method)))
-  d$effect <- ordered(d$effect, levels=c("total", "direct", "indirect"))
-  # indirect effects of the different methods are spread around their position
-  d$ypos <- as.numeric(d$effect) +
-    (ymet>0)*0.25*(ymet-ceiling(length(res$est.methods)/2))
+  d$label <- ifelse(is.na(d$method), c(direct="Direct", total="Total")[d$effect],
+                    sprintf("Indirect (%s)", method_label(d$method)))
+  # one row per estimate, from top to bottom: indirect (each method), direct, total
+  d$label <- factor(d$label, levels=rev(d$label))
+  d$effect <- factor(d$effect, levels=c("indirect", "direct", "total"))
 
-  ggplot2::ggplot(d, ggplot2::aes(x=ypos, y=coef, ymin=lower, ymax=upper, color=method))+
-    ggplot2::geom_pointrange()+
-    ggplot2::geom_hline(yintercept=0, linetype="dashed")+
-    ggplot2::coord_flip()+
-    ggplot2::theme_bw()+
-    ggplot2::guides(color="none")+
-    ggplot2::scale_x_continuous(breaks=d$ypos, labels=d$var)+
-    ggplot2::labs(title="Coefficient plot",
-                  subtitle=sprintf("Estimation: %s", res$package),
-                  x="Method", y="Coefficient")+
-    ggplot2::scale_fill_brewer(palette="Set1")+
-    # turn off grid
-    ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
-                   panel.grid.minor = ggplot2::element_blank(),
-                   panel.background = ggplot2::element_blank(),
-                   axis.text = ggplot2::element_text(size = ggplot2::rel(1.1)))
-
+  ggplot2::ggplot(d, ggplot2::aes(x=coef, xmin=lower, xmax=upper, y=label, colour=effect,
+                                  shape=effect)) +
+    ggplot2::geom_vline(xintercept=0, linetype="dashed", colour="grey50") +
+    ggplot2::geom_pointrange() +
+    # colour-blind safe colours (Okabe-Ito), as in plot_effect()
+    ggplot2::scale_colour_manual(values=c(indirect="#0072B2", direct="#E69F00",
+                                          total="#009E73"), guide="none") +
+    ggplot2::scale_shape_manual(values=c(indirect=16, direct=15, total=17), guide="none") +
+    ggplot2::labs(title=paste(strwrap(sprintf("Effects of '%s' on '%s' via '%s'",
+                                              res$vars$indep, res$vars$dep, res$vars$med),
+                                      width=45), collapse="\n"),
+                  subtitle=sprintf("%s, %s; estimated with %s", ci_label(res),
+                                   if (isTRUE(res$standardized)) "standardized"
+                                   else "unstandardized", res$package),
+                  x="Estimate", y=NULL) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(panel.grid.minor=ggplot2::element_blank(),
+                   panel.grid.major.y=ggplot2::element_blank(),
+                   axis.text=ggplot2::element_text(size=ggplot2::rel(1.1)))
 }
