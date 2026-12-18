@@ -162,7 +162,8 @@ For Bayesian models, all intervals come from the posterior draws.
 - **Upsilon** (Lachowicz, Preacher & Kelley, 2018) is the variance in Y explained
   indirectly by X through M. The adjusted version, which is the default, reduces its
   bias: $(a^2 - s_a^2)(b^2 - s_b^2)$, with the standard errors of the standardized
-  coefficients. In small samples it can be negative, although a variance cannot.
+  coefficients. In small samples it can be negative, although a variance cannot, or
+  larger than the unadjusted version if both paths are close to zero.
 
 ## Standardization
 

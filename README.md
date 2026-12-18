@@ -72,7 +72,7 @@ summary(out)
 #> Indirect (Delta)          0.327     0.029  11.419  <0.001  0.271 0.384
 #> Indirect (Monte-Carlo)    0.327     0.028  11.499  <0.001  0.272 0.384
 #> Direct                    0.076     0.041           0.065 -0.005 0.157
-#> Total                     0.404     0.032                  0.340 0.466
+#> Total                     0.404     0.032          <0.001  0.340 0.466
 #> 
 #> Type of mediation (significant: p < 0.05):
 #>   Baron & Kenny (Iacobucci et al., 2007): complete mediation
@@ -95,8 +95,8 @@ the estimates with their intervals:
 
 ### Other estimation packages
 
-Fit the same model with another package, usage of `rmedsem()` stays the
-same:
+Fit the same model with another package; the usage of `rmedsem()` stays
+the same:
 
 ``` r
 fit <- cSEM::csem(mchoice, model)                         # PLS-SEM

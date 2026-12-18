@@ -8,230 +8,137 @@ utils::globalVariables(c(
 #'
 #' Tests the indirect effect of an independent variable X on a dependent
 #' variable Y through a mediator M in a fitted structural equation model
-#' (SEM), and determines the type of mediation using the approach of Baron
-#' and Kenny (1986), as adapted for SEM by Iacobucci et al. (2007), and/or
-#' the approach of Zhao, Lynch & Chen (2010). Models estimated with
-#' \pkg{lavaan} (covariance-based SEM), \pkg{cSEM} and \pkg{plssem}
-#' (PLS-SEM), \pkg{blavaan} (Bayesian SEM) and \pkg{modsem} (models with
-#' latent interactions) are supported; further packages can be added (see
-#' [rmedsem-backends]). The model must contain the regression paths X -> M,
-#' M -> Y and X -> Y.
+#' (SEM), and determines the type of mediation with the approaches of Baron
+#' and Kenny (1986), as adapted for SEM by Iacobucci et al. (2007), and of
+#' Zhao, Lynch & Chen (2010).
 #'
-#' `rmedsem()` runs the same steps for all models:
-#' 1. The model is checked and the paths X -> M (a), M -> Y (b) and X -> Y
-#'    (c) and, for moderated mediation, their interactions with the
-#'    moderator are looked up ([med_check()], [med_structure()]).
-#' 1. The estimates of the paths, their variance-covariance matrix and, if
-#'    available, their bootstrap or posterior draws are extracted
-#'    ([med_estimates()], [med_draws()]).
-#' 1. The indirect effect a * b is tested with each method in `inference`
-#'    (see [rmedsem-inference]). The primary method (argument `primary`)
-#'    is used for the Zhao, Lynch & Chen approach and the effect sizes,
-#'    and to test the total and moderation effects. The direct effect is
-#'    tested with its standard error from the model.
-#' 1. The type of mediation is classified and the effect sizes are
-#'    computed.
+#' The model must contain the regression paths X -> M (a), M -> Y (b) and
+#' X -> Y (c). The indirect effect is a * b, the direct effect c and the total
+#' effect a * b + c. See `vignette("rmedsem", package = "rmedsem")` for an
+#' introduction and `vignette("technical_details", package = "rmedsem")` for
+#' the tests, decision rules and effect sizes.
 #'
-#' @param mod a fitted SEM: an object of class `lavaan`, `cSEMResults`,
-#'   `blavaan`, `modsem` or `PlsModel` (\pkg{plssem}), or of another class
-#'   with methods for the extractor functions (see [rmedsem-backends]).
-#'   `PlsModel` objects must be fitted with `bootstrap = TRUE`.
-#' @param indep a string, the name of the independent variable (X). This
-#'   can be an interaction term such as `"W:X"` (mediated moderation).
-#' @param med a string, the name of the mediator (M)
-#' @param dep a string, the name of the dependent variable (Y)
+#' @param mod a fitted SEM of class `lavaan`, `cSEMResults`, `blavaan`,
+#'   `modsem` or `PlsModel` (\pkg{plssem}), see section 'Supported models'
+#' @param indep,med,dep strings, the names of the independent variable (X), the
+#'   mediator (M) and the dependent variable (Y). `indep` can be an interaction
+#'   term such as `"W:X"` (mediated moderation).
 #' @param approach approach(es) to determine the type of mediation: `"bk"`
-#'   (Baron and Kenny, as adapted for SEM by Iacobucci et al., 2007: the
-#'   total effect of X on Y is not required to be significant, and the
-#'   indirect effect is tested with the Sobel test), `"zlc"` (Zhao, Lynch &
-#'   Chen), or both (default). Ignored for posterior summaries (`blavaan`).
-#'   If a test needed for the decision is not available (e.g. a missing
-#'   p-value), the type is `"indeterminate"`. The types describe the result
-#'   of the procedures: a nonsignificant effect is no evidence that the
-#'   effect is zero.
-#' @param p.threshold a number between 0 and 1, the significance threshold
-#'   (default 0.05). A path is significant if its p-value is smaller than the
-#'   threshold (a p-value equal to the threshold counts as not significant).
-#'   The indirect effect is significant if the interval of the test at level
-#'   `1 - p.threshold` excludes zero: for the Sobel and delta methods this is
-#'   the same as p < `p.threshold`, for the Monte-Carlo and bootstrap methods
-#'   it uses the percentile interval (their p-values are normal
-#'   approximations).
-#' @param effect.size character vector with the effect sizes to compute; one
-#'   or more of `"RIT"` (ratio of indirect to total effect), `"RID"` (ratio
-#'   of indirect to direct effect) and `"upsilon"` (Lachowicz et al., 2018);
-#'   see [effect-sizes].
+#'   (Baron and Kenny, as adapted by Iacobucci et al.), `"zlc"` (Zhao, Lynch &
+#'   Chen), or both (default; only `"zlc"` if `inference` does not contain the
+#'   Sobel test). Ignored for Bayesian models.
+#' @param p.threshold the significance threshold (default 0.05). A path is
+#'   significant if its p-value is smaller, the indirect effect if its interval
+#'   at level `1 - p.threshold` excludes zero.
+#' @param effect.size the effect sizes to compute, one or more of `"RIT"`,
+#'   `"RID"` and `"upsilon"`, see [effect-sizes]
 #' @param standardized a logical, whether to use standardized coefficients.
-#'   The default (`NULL`) is `TRUE` without and `FALSE` with a `moderator`
-#'   (with a warning for `standardized = TRUE` and a moderator, see
-#'   `moderator`). `cSEM`, `plssem` and `blavaan` results are always
-#'   standardized.
-#' @param mcreps the number of Monte-Carlo samples, a positive integer
-#'   (default 5000)
-#' @param ci.two.tailed a number between 0 and 1, the level of all confidence
-#'   (or, for posterior summaries, credible) intervals (default 0.95)
-#' @param moderator `NULL` (default) or a string, the name of the moderator W
-#'   for moderated mediation. The model must contain an interaction of the
-#'   moderator with `indep` (X -> M) and/or `med` (M -> Y), named `X:W`,
-#'   `W:X` (in \pkg{cSEM}: `X.W` or `W.X`), or `XW` or `WX` (e.g. a
-#'   product-indicator latent variable in \pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
-#'   the conditional indirect effect is IE(w) = (a + a3 w)(b + b3 w). The
-#'   moderation of the indirect effect is reported as IE(1) - IE(0), the
-#'   change if W increases from 0 to 1; if only a or only b is moderated, this
-#'   is the index of moderated mediation (Hayes, 2015). If both are
-#'   moderated, IE(w) is quadratic in w, and the slope of IE(w) at w = 0
-#'   (a b3 + a3 b) is reported in addition. All effects without the
-#'   moderator (indirect, direct and total) are the effects at W = 0, which
-#'   is the mean of W for latent moderators and for centered observed
-#'   moderators. The default is `standardized = FALSE` with a moderator.
-#'   Standardized moderation effects are changes per standard deviation of W
-#'   only if the interaction is a term `X:W` of the model. A product that is a
-#'   variable of its own (e.g. a column `XW` of the data, or the
-#'   product-indicator methods of \pkg{modsem}) is standardized with its own
-#'   standard deviation, and `rmedsem()` gives a warning.
+#'   The default (`NULL`) is `TRUE` without and `FALSE` with a `moderator`.
+#'   `cSEM`, `plssem` and `blavaan` results are always standardized.
+#' @param mcreps the number of Monte-Carlo samples (default 5000)
+#' @param ci.two.tailed the level of all confidence (or credible) intervals
+#'   (default 0.95)
+#' @param moderator `NULL` (default) or a string, the name of the moderator W,
+#'   see section 'Moderated mediation'
 #' @param inference `NULL` (default) or the methods to test the indirect
-#'   effect: a character vector of built-in methods (`"sobel"`, `"delta"`,
-#'   `"montc"`, `"boot"`, `"bayes"`; see [rmedsem-inference]) or a list of
-#'   built-in methods and named user-defined test functions, e.g.
-#'   `list("sobel", "delta", qb = my_test)`. The default is
-#'   `c("sobel", "delta", "boot")` if the model provides bootstrap draws,
-#'   `"bayes"` if it provides posterior draws, and
-#'   `c("sobel", "delta", "montc")` otherwise. For models with posterior
-#'   draws (Bayesian models), the frequentist methods cannot be used, and
-#'   the type of mediation is not classified.
-#' @param primary `NULL` (default) or the name of one of the methods in
-#'   `inference`: the primary method. It decides whether the indirect effect
-#'   is significant in the Zhao, Lynch & Chen approach, and it is used for
-#'   the effect sizes and to test the direct (Bayesian models), total and
-#'   moderation effects. If it is `"sobel"`, these effects are tested with
-#'   the delta method, because the Sobel test ignores the covariances of the
-#'   paths. The default does not depend on the order of `inference`: the
-#'   last user-defined method, otherwise the first of `"bayes"`, `"boot"`,
-#'   `"montc"`, `"delta"` and `"sobel"`. If the primary method is a Bayesian
-#'   method (a user-defined method with attribute
-#'   `framework = "bayesian"`), the type of mediation is not classified.
-#' @param hdi a logical. If `FALSE` (default), posterior summaries use
-#'   equal-tailed credible intervals; if `TRUE`, highest density intervals
-#'   (requires the \pkg{HDInterval} package). Applies to the indirect, direct
-#'   and total effects and to Upsilon.
-#' @param seed `NULL` (default) or a non-negative integer, the seed for the
-#'   simulations done by `rmedsem()`: the Monte-Carlo samples, the bootstrap
-#'   of `cSEMResults` models and random numbers used by user-defined test
-#'   functions. The state of R's random number generator is restored
-#'   afterwards. If `NULL`, results can be reproduced with [set.seed()].
-#'   The bootstrap or posterior samples of `lavaan`, `plssem` and `blavaan`
-#'   models are drawn when the model is fitted and need a seed there.
+#'   effect: a character vector with one or more of `"sobel"`, `"delta"`,
+#'   `"montc"`, `"boot"` and `"bayes"`, or a list that can also contain named
+#'   user-defined test functions, see [rmedsem-inference]. The default depends
+#'   on the model, see section 'Supported models'.
+#' @param primary `NULL` (default) or the name of the method in `inference`
+#'   that is used for the Zhao, Lynch & Chen approach, the effect sizes, and
+#'   the total and moderation effects (these are tested with the delta method
+#'   if it is `"sobel"`). The default is the last user-defined method,
+#'   otherwise the first of `"bayes"`, `"boot"`, `"montc"`, `"delta"` and
+#'   `"sobel"`.
+#' @param hdi a logical, whether to use highest density instead of equal-tailed
+#'   credible intervals for Bayesian models (requires \pkg{HDInterval})
+#' @param seed `NULL` (default) or an integer, the seed for the simulations done
+#'   by `rmedsem()` (Monte-Carlo samples, bootstrap of `cSEM` models). The
+#'   bootstrap or posterior samples of other packages are drawn when the model
+#'   is fitted and need a seed there.
 #' @param ... further arguments passed to the extractor functions, e.g.
 #'   `nbootstrap` for `cSEMResults` (see [rmedsem-backends])
 #'
-#' @return An object of class `rmedsem`, a list with elements
+#' @return An object of class `rmedsem`. Use the functions in
+#' [rmedsem-methods], [effect-sizes] and [plot.rmedsem()] to print, summarize,
+#' extract and plot the results. The object is a list with elements
 #' \describe{
-#'   \item{`package`}{name of the estimating package.}
-#'   \item{`standardized`}{whether the coefficients are standardized.}
-#'   \item{`nobs`}{number of observations.}
+#'   \item{`package`, `nobs`, `standardized`, `vars`}{the estimating package,
+#'     the number of observations, whether the coefficients are standardized,
+#'     and the names `indep`, `med` and `dep`.}
 #'   \item{`ci.level`, `ci.type`}{level and type (`"CI"` or `"HDI"`) of the
 #'     intervals.}
-#'   \item{`vars`}{list with elements `indep`, `med` and `dep`.}
 #'   \item{`est.methods`}{names of the methods used to test the indirect
-#'     effect.}
-#'   \item{one element per entry in `est.methods`}{the test of the indirect
-#'     effect: a named numeric vector with elements `coef`, `se`, `zval`,
-#'     `pval`, `lower` and `upper` (and `pvpos`, `pvneg`, `ERpos` and `ERneg`
-#'     for `"bayes"`).}
-#'   \item{`zlc.method`}{the primary method (argument `primary`), used for
-#'     the Zhao, Lynch & Chen approach and the effect sizes.}
-#'   \item{`effect.method`}{the method used to test the total and
-#'     moderation effects: `zlc.method`, or `"delta"` if that is
-#'     `"sobel"`.}
-#'   \item{`intervals`}{named character vector, the type of interval of
-#'     each method in `est.methods` (attribute `interval` of the test
-#'     function; `NA` if not given).}
-#'   \item{`other.routes`}{character vector of directed paths from X to Y
-#'     other than X -> Y and X -> M -> Y (e.g. through a second mediator).
-#'     If there are any, `total.effect` is a * b + c for the mediator M
-#'     only, not the total effect of X on Y, and RIT is not interpreted.}
-#'   \item{`posterior`}{logical, whether the model provides posterior draws
-#'     (Bayesian model).}
-#'   \item{`significant`}{named logical vector, one element per entry in
-#'     `est.methods`: whether the interval of the method at level
-#'     `1 - p.threshold` excludes zero (see `p.threshold`); `NULL` for
-#'     posterior summaries.}
-#'   \item{`direct.effect`}{named numeric vector with elements `coef`, `se`,
-#'     `pval`, `lower` and `upper`: the estimate of c with its
-#'     normal-theory interval, or its posterior summary.}
-#'   \item{`total.effect`}{named numeric vector with elements `coef`, `se`,
-#'     `lower` and `upper`.}
-#'   \item{`med.approach`}{the approaches used to classify the mediation.}
-#'   \item{`med.data`}{list with elements `sig_thresh` (the p-value
-#'     threshold), `coefs` and `pvals`; the latter two are lists with elements
-#'     `moi` (X -> M), `dom` (M -> Y) and `doi` (X -> Y).}
-#'   \item{`classification`}{list with elements `bk` and `zlc`, the type of
-#'     mediation according to each approach (`NULL` if not requested).}
-#'   \item{`effect.size`}{list with (a subset of) elements `RIT`, `RID` and
-#'     `upsilon`.}
-#'   \item{`moderation`}{(moderated mediation only) list with elements
-#'     `moderator`, `coefs` (the interaction paths), `indirect.effect`
-#'     (the change of the indirect effect if W increases from 0 to 1,
-#'     IE(1) - IE(0)), `indirect.slope` (only if both a and b are moderated:
-#'     the slope of the indirect effect at W = 0) and `total.effect` (the
-#'     change of the total effect from W = 0 to 1); see [med_effect].}
-#'   \item{`prior`}{(Bayesian models only) a list with elements `beta`,
-#'     the default prior of regression coefficients, and `paths`, the prior
-#'     of each mediation path (from the parameter table).}
-#'   \item{`nboot`, `mcreps`}{number of (usable) bootstrap and
-#'     Monte-Carlo samples, if used.}
-#'   \item{`ndraws`}{number of posterior draws (Bayesian models).}
-#'   \item{`seed`}{the argument `seed`, if given.}
-#'   \item{`nboot.requested`}{number of requested bootstrap samples,
-#'     including failed or inadmissible ones; if fewer than 90% of them are
-#'     usable, a warning is given.}
+#'     effect. The result of each method is an element with this name: a
+#'     numeric vector with elements `coef`, `se`, `zval`, `pval`, `lower` and
+#'     `upper` (and `pvpos`, `pvneg`, `ERpos` and `ERneg` for `"bayes"`).}
+#'   \item{`zlc.method`, `effect.method`}{the primary method, and the method
+#'     used for the total and moderation effects.}
+#'   \item{`intervals`, `significant`}{for each method, the type of its
+#'     interval, and whether the indirect effect is significant (`NULL` for
+#'     Bayesian models).}
+#'   \item{`direct.effect`, `total.effect`}{numeric vectors with elements
+#'     `coef`, `se`, `pval`, `lower` and `upper` (for Bayesian models,
+#'     `total.effect` has `pvpos` and `pvneg` instead of `pval`).}
+#'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
+#'     X -> M -> Y. If there are any, `total.effect` contains only the mediator
+#'     M, and RIT is not interpreted.}
+#'   \item{`med.approach`, `med.data`, `classification`}{the approaches, the
+#'     coefficients and p-values of the paths (`moi`: X -> M, `dom`: M -> Y,
+#'     `doi`: X -> Y) with the threshold `sig_thresh`, and the type of mediation
+#'     for each approach (`"indeterminate"` if a test is not available).}
+#'   \item{`effect.size`}{list with the effect sizes.}
+#'   \item{`moderation`}{(with a moderator) list with the interaction paths
+#'     (`coefs`) and the moderation of the indirect (`indirect.effect`,
+#'     `indirect.slope`) and total effect (`total.effect`).}
+#'   \item{`posterior`, `prior`, `ndraws`}{whether the model is Bayesian, its
+#'     priors, and the number of posterior draws.}
+#'   \item{`mcreps`, `nboot`, `nboot.requested`, `nboot.inadmissible`,
+#'     `seed`}{numbers of Monte-Carlo and of usable, requested and inadmissible
+#'     bootstrap samples, and the seed, if used.}
 #' }
-#' See `vignette("technical_details", package = "rmedsem")` for the statistical methods,
-#' [rmedsem-methods] for functions to print, summarize and extract
-#' results, [effect-sizes] for effect sizes and [plot.rmedsem()] for plots.
 #'
-#' @section Variable types:
-#' The mediator M and the dependent variable Y must be continuous (observed
-#' variables or latent variables); the independent variable X can be
-#' continuous or binary. For a binary X, the unstandardized effects
-#' (`standardized = FALSE`) are the differences between the two groups;
-#' standardized effects are per standard deviation of X. If M or Y is an
-#' ordered (categorical) observed variable in \pkg{lavaan} or
-#' \pkg{blavaan}, the paths are effects on its latent response variable,
-#' not on the observed scale, and a warning is given.
-#'
-#' @section Backends:
+#' @section Supported models:
+#' M and Y must be continuous (observed or latent); X can be continuous or
+#' binary. For an ordered M or Y in \pkg{lavaan} or \pkg{blavaan}, the paths are
+#' effects on its latent response variable, and a warning is given. Multi-group
+#' and multilevel models are not supported. The indirect effect is tested with
+#' the Sobel and delta methods (not for Bayesian models) and, by default, with
 #' \describe{
-#'   \item{`lavaan`}{The indirect effect is tested with the Sobel, Delta and
-#'     Monte-Carlo methods or, for models fitted with `se = "bootstrap"`,
-#'     with the Sobel, Delta and bootstrap methods, using the bootstrap
-#'     samples of \pkg{lavaan}.}
-#'   \item{`cSEMResults`}{The model is re-estimated with `nbootstrap`
-#'     bootstrap samples (default 1000) and seed `seed`. The indirect effect
-#'     is tested with the Sobel, Delta and bootstrap methods. Only
-#'     single-group, first-order models are supported.}
-#'   \item{`blavaan`}{Estimates are based on the standardized posterior
-#'     draws. The output reports posterior means, standard deviations,
-#'     posterior probabilities of a positive and negative indirect effect,
-#'     evidence ratios and credible intervals; the Baron and Kenny and Zhao,
-#'     Lynch & Chen approaches are not applied.}
-#'   \item{`modsem`}{As for `lavaan` without bootstrap.}
-#'   \item{`PlsModel`}{Models estimated with [plssem::pls()] (PLS-SEM and
-#'     consistent PLSc-SEM, including models with interaction terms and ordinal
-#'     indicators). The model must be estimated with `bootstrap = TRUE`; the
-#'     number of bootstrap samples is set in [plssem::pls()] (`boot.R`), and
-#'     results are reproducible with its `boot.iseed` argument. The indirect
-#'     effect is tested with the Sobel, Delta and bootstrap methods. For MC-PLS
-#'     models (e.g., interaction models with ordinal indicators) estimated with
-#'     delta-method standard errors (the default `mc.delta.se = TRUE` in
-#'     [plssem::pls()]), the bootstrap samples of \pkg{plssem} do not refer to
-#'     the Monte-Carlo corrected estimates, and the Monte-Carlo test is used
-#'     instead of the bootstrap test. For ordinal indicators, all effects
-#'     refer to the standardized latent variables.}
+#'   \item{`lavaan`}{the Monte-Carlo method or, for models fitted with
+#'     `se = "bootstrap"`, the bootstrap samples of \pkg{lavaan}.}
+#'   \item{`modsem`}{the Monte-Carlo method.}
+#'   \item{`cSEMResults`}{the bootstrap. `rmedsem()` draws `nbootstrap` samples
+#'     (default 1000); samples that are already in the model are not used. Only
+#'     first-order models are supported.}
+#'   \item{`PlsModel`}{the bootstrap samples of the model, which must be fitted
+#'     with `bootstrap = TRUE`. For MC-PLS models with delta-method standard
+#'     errors (e.g. interaction models with ordinal indicators), the Monte-Carlo
+#'     method is used, because these samples do not refer to the corrected
+#'     estimates.}
+#'   \item{`blavaan`}{the standardized posterior draws. The type of mediation is
+#'     not classified.}
 #' }
-#' Multi-group and multilevel models are not supported. Moderated mediation
-#' (`moderator`) and mediated moderation (an interaction term as `indep`)
-#' work with all backends whose models contain interaction terms.
+#' Further packages can be added, see [rmedsem-backends].
+#'
+#' @section Moderated mediation:
+#' With a `moderator` W, the model must contain an interaction of W with X
+#' (X -> M) and/or with M (M -> Y). The term can be named `X:W`, `W:X` (in
+#' \pkg{cSEM}: `X.W`, `W.X`), or `XW` or `WX` (e.g. a product-indicator latent
+#' variable).
+#'
+#' The indirect, direct and total effects are those at W = 0, which is the mean
+#' of latent and of centered observed moderators. The moderation effects are
+#' their changes if W increases from 0 to 1. If only a or only b is moderated,
+#' the change of the indirect effect is the index of moderated mediation
+#' (Hayes, 2015); if both are, its slope at W = 0 is reported in addition (see
+#' [med_effect] for the formulas).
+#'
+#' Standardized moderation effects are changes per standard deviation of W only
+#' if the interaction is a term `X:W` of the model. A product that is a variable
+#' of its own is standardized with its own standard deviation, and a warning is
+#' given.
 #'
 #' @references
 #' Hayes, A. F. (2015). An index and test of linear moderated mediation.

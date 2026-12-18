@@ -20,8 +20,9 @@
   reproducible results
 * Bootstrap test for lavaan models fitted with `se = "bootstrap"`
 * Moderated mediation for all supported packages that estimate interactions
+* `summary()` shows a p-value for the total effect
 * Moderation effects in `summary()`, `coef()`, `confint()` and `as.data.frame()`
-* Warnings for further paths from X to Y, an interaction of X and M, ordered
+* Warnings for further paths from X to Y, interactions that are ignored, ordered
   variables, non-convergence and failed bootstrap samples
 * New vignettes: "Get started with rmedsem", "Technical details" and "Adding a
   backend and an inference method"

@@ -78,7 +78,7 @@ plot(out)
 
 ### Other estimation packages
 
-Fit the same model with another package, usage of `rmedsem()` stays the same:
+Fit the same model with another package; the usage of `rmedsem()` stays the same:
 
 ```r
 fit <- cSEM::csem(mchoice, model)                         # PLS-SEM
