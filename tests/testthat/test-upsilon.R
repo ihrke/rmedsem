@@ -252,8 +252,10 @@ test_that("Upsilon works with blavaan and has posterior samples", {
                          n.chains = 1, save.lvs = TRUE,
                          burnin = 250, sample = 250, seed = 1)
   })
-  out <- rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65",
-                 effect.size = c("upsilon"))
+  # a short single chain for speed: the convergence warnings are expected
+  # (they are tested in test-blavaan.R)
+  out <- suppressWarnings(rmedsem(mod, indep = "ind60", med = "dem60", dep = "dem65",
+                                  effect.size = c("upsilon")))
 
   ups <- out$effect.size$upsilon
   expect_true(!is.null(ups))
