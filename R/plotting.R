@@ -81,7 +81,8 @@ plot_coef <- function(res){
                                    else "unstandardized", res$package),
                   x="Estimate", y=NULL) +
     ggplot2::theme_minimal() +
-    ggplot2::theme(panel.grid.minor=ggplot2::element_blank(),
+    ggplot2::theme(plot.title.position="plot",
+                   panel.grid.minor=ggplot2::element_blank(),
                    panel.grid.major.y=ggplot2::element_blank(),
                    axis.text=ggplot2::element_text(size=ggplot2::rel(1.1)))
 }

@@ -610,7 +610,7 @@ check_free_paths <- function(fixed){
 #' Check the result of med_estimates()
 #'
 #' Stops if the estimates are not finite, the standard errors negative, the
-#' p-values outside [0, 1], the rows do not match `paths`, or the
+#' p-values below 0 or above 1, the rows do not match `paths`, or the
 #' variance-covariance matrix is not symmetric or its diagonal does not
 #' match the squared standard errors.
 #' @param e the result of `med_estimates()`
