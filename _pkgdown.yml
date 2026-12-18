@@ -43,8 +43,7 @@ articles:
   navbar: ~
   contents:
   - rmedsem
-  - methods
-  - articles/mediation_technical
+  - technical_details
   - articles/estimation_methods
   - articles/moderated_mediation
   - articles/working_with_results
@@ -52,3 +51,6 @@ articles:
   navbar: Extending rmedsem
   contents:
   - extending
+
+redirects:
+- ["articles/mediation_technical.html", "articles/technical_details.html"]

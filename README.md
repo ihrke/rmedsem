@@ -121,8 +121,8 @@ rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 - [Working with the
   results](https://ihrke.github.io/rmedsem/articles/working_with_results.html):
   tables, effect sizes and plots
-- [Methods in
-  rmedsem](https://ihrke.github.io/rmedsem/articles/methods.html):
+- [Technical
+  details](https://ihrke.github.io/rmedsem/articles/technical_details.html):
   assumptions, tests and decision rules
 - [Extending
   rmedsem](https://ihrke.github.io/rmedsem/articles/extending.html): add

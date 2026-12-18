@@ -97,5 +97,5 @@ rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 - [Estimation methods](https://ihrke.github.io/rmedsem/articles/estimation_methods.html): examples for each estimation package
 - [Moderated mediation](https://ihrke.github.io/rmedsem/articles/moderated_mediation.html): models with interactions
 - [Working with the results](https://ihrke.github.io/rmedsem/articles/working_with_results.html): tables, effect sizes and plots
-- [Methods in rmedsem](https://ihrke.github.io/rmedsem/articles/methods.html): assumptions, tests and decision rules
+- [Technical details](https://ihrke.github.io/rmedsem/articles/technical_details.html): assumptions, tests and decision rules
 - [Extending rmedsem](https://ihrke.github.io/rmedsem/articles/extending.html): add a test or an estimation package

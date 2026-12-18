@@ -23,7 +23,7 @@
 * Moderation effects in `summary()`, `coef()`, `confint()` and `as.data.frame()`
 * Warnings for further paths from X to Y, ordered variables, non-convergence and
   failed bootstrap samples
-* New vignettes: "Get started with rmedsem", "Methods in rmedsem" and "Adding a
+* New vignettes: "Get started with rmedsem", "Technical details" and "Adding a
   backend and an inference method"
 
 ## Bug fixes

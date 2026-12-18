@@ -194,7 +194,7 @@ Monte-Carlo samples, if used.}
 including failed or inadmissible ones; if fewer than 90\% of them are
 usable, a warning is given.}
 }
-See \code{vignette("methods", package = "rmedsem")} for the statistical methods,
+See \code{vignette("technical_details", package = "rmedsem")} for the statistical methods,
 \link{rmedsem-methods} for functions to print, summarize and extract
 results, \link{effect-sizes} for effect sizes and \code{\link[=plot.rmedsem]{plot.rmedsem()}} for plots.
 }

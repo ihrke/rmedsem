@@ -110,7 +110,7 @@ contains only the selected one.
 
 ## Next steps
 
-- `vignette("methods", package = "rmedsem")` describes the assumptions, tests, decision
+- `vignette("technical_details", package = "rmedsem")` describes the assumptions, tests, decision
   rules and effect sizes.
 - The [website](https://ihrke.github.io/rmedsem/) has examples for the other estimation
   packages (**cSEM**, **plssem**, **blavaan**, **modsem**) and for moderated mediation.

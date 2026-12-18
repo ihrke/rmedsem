@@ -185,7 +185,7 @@ utils::globalVariables(c(
 #'     including failed or inadmissible ones; if fewer than 90% of them are
 #'     usable, a warning is given.}
 #' }
-#' See `vignette("methods", package = "rmedsem")` for the statistical methods,
+#' See `vignette("technical_details", package = "rmedsem")` for the statistical methods,
 #' [rmedsem-methods] for functions to print, summarize and extract
 #' results, [effect-sizes] for effect sizes and [plot.rmedsem()] for plots.
 #'
