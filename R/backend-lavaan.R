@@ -97,17 +97,49 @@ lavaan_std_paths <- function(mod, paths){
   int <- grepl(":", paths$rhs, fixed=TRUE)
   if (any(int)) {
     comp <- get(lavaan_std_mode(mod, "component"))
-    if (!is.null(res$vcov)) {
-      # standard errors of each coefficient with its own standardization; the
-      # two differ by a scaling factor, which does not affect the correlations
-      scale <- ifelse(int & res$tab$se > 0, comp$tab$se / res$tab$se, 1)
-      res$vcov <- res$vcov * outer(scale, scale)
-    }
     res$tab[int, ] <- comp$tab[int, ]
     if (!is.null(res$draws))
       res$draws[, int] <- comp$draws[, int]
+    else if (!is.null(res$vcov))
+      res$vcov <- lavaan_std_vcov(mod, paths, int, res$tab$se)
   }
   res
+}
+
+#' Covariances of the standardized estimates in models with `X:W`
+#'
+#' Delta method with a numerical Jacobian. The two standardizations of
+#' `lavaan_std_paths()` are functions of the same free parameters, so their
+#' covariances cannot be taken from the covariance matrix of either of them
+#' if the variances of X and W are estimated (`fixed.x = FALSE`).
+#' @param mod a fitted `lavaan` model
+#' @param paths data frame with columns `lhs` and `rhs`
+#' @param int logical, which of the paths are interaction terms
+#' @param se the standard errors of the standardized estimates
+#' @return the covariance matrix, with the squares of `se` on the diagonal
+#' @noRd
+lavaan_std_vcov <- function(mod, paths, int, se){
+  theta <- lavaan::lav_model_get_parameters(mod@Model)
+  V <- unname(unclass(lavaan::lavInspect(mod, "vcov")))
+  std <- function(theta) {
+    m <- mod
+    m@Model <- lavaan::lav_model_set_parameters(mod@Model, theta)
+    m@ParTable$est[m@ParTable$free > 0] <- theta
+    est <- function(mode) {
+      tab <- lavaan::standardizedsolution(lavaan_std_mode(m, mode), se=FALSE)
+      tab$est.std[path_rows(tab, paths)]
+    }
+    ifelse(int, est("component"), est("product"))
+  }
+  # steps in proportion to the standard errors, whatever the units
+  h <- 1e-3 * sqrt(pmax(diag(V), 0))
+  jac <- vapply(seq_along(theta), \(i) {
+    if (h[i] == 0)
+      return(numeric(nrow(paths)))
+    step <- replace(numeric(length(theta)), i, h[i])
+    (std(theta + step) - std(theta - step)) / (2 * h[i])
+  }, numeric(nrow(paths)))
+  stats::cov2cor(jac %*% V %*% t(jac)) * outer(se, se)
 }
 
 #' Stop for lavaan models without standard errors

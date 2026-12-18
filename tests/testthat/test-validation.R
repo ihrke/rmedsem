@@ -370,3 +370,24 @@ test_that("summary() has z-values for all frequentist effects", {
   e <- summary(rmedsem(fit, "X", "M", "Y", moderator = "W"))$effects
   expect_equal(e$zval, e$estimate / e$se)
 })
+
+test_that("covariances of standardized interaction effects agree with defined parameters", {
+  # random predictors: the standard deviations of X and W are estimated
+  d <- crossover_data(200)
+  model <- "M ~ a*X + W + a3*X:W\nY ~ b*M + c*X + W + c3*X:W\nind := a3*b\ntot := a3*b + c3"
+  for (fixed in c(TRUE, FALSE)) {
+    # units of X should not matter
+    for (unit in c(1, 1000)) {
+      # lavaan warns about the different variances
+      fit <- suppressWarnings(
+        lavaan::sem(model, data = transform(d, X = X * unit), fixed.x = fixed))
+      ref <- lavaan::standardizedSolution(fit)
+      ref <- ref$se[ref$op == ":="]
+      med <- rmedsem(fit, "X:W", "M", "Y", inference = c("sobel", "delta"), primary = "delta")
+      expect_equal(c(med$delta[["se"]], med$total.effect[["se"]]), ref, tolerance = 1e-5)
+      mod <- rmedsem(fit, "X", "M", "Y", moderator = "W", standardized = TRUE,
+                     inference = c("sobel", "delta"), primary = "delta")$moderation
+      expect_equal(c(mod$indirect.effect$se, mod$total.effect$se), ref, tolerance = 1e-5)
+    }
+  }
+})
