@@ -43,7 +43,9 @@
 #'   \item{`med_draws(mod, paths, standardized = TRUE, ...)`}{Bootstrap or
 #'     posterior draws of the regression paths in `paths`: a numeric matrix
 #'     with one row per draw and one column per row of `paths`, with
-#'     `attr(, "type")` set to `"bootstrap"` or `"posterior"`. The default
+#'     `attr(, "type")` set to `"bootstrap"` or `"posterior"`, and
+#'     optionally `attr(, "requested")`, the number of requested bootstrap
+#'     samples including failed ones (the rows are the usable samples). The default
 #'     method returns `NULL` (no draws), and the indirect effect is then
 #'     tested with the Monte-Carlo method.}
 #'   \item{`med_check(mod, ...)`}{Stops (or warns) for models that are not
@@ -206,12 +208,15 @@ estimates_list <- function(tab, rows, vcov, standardized){
 #' Draws in the format returned by med_draws()
 #' @param draws matrix of draws, one column per path
 #' @param type `"bootstrap"` or `"posterior"`
+#' @param requested the number of requested draws (including failed ones)
 #' @return `draws` without column names, rows with missing values removed,
-#'   and attribute `type`
+#'   and attributes `type` and `requested`
 #' @noRd
-draws_matrix <- function(draws, type){
+draws_matrix <- function(draws, type, requested=nrow(draws)){
+  force(requested)
   draws <- unname(as.matrix(draws))
   draws <- draws[stats::complete.cases(draws), , drop=FALSE]
   attr(draws, "type") <- type
+  attr(draws, "requested") <- max(requested, nrow(draws))
   draws
 }

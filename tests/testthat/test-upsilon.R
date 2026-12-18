@@ -200,7 +200,7 @@ test_that("Upsilon works with cSEM", {
     Appearance ~ Attractive
     Muscle ~ Appearance + Attractive
   "
-  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = TRUE)
+  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = FALSE)
   out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle",
                  effect.size = c("upsilon"))
 

@@ -170,8 +170,11 @@ the slope of the indirect effect at W = 0) and \code{total.effect} (the
 change of the total effect from W = 0 to 1); see \link{med_effect}.}
 \item{\code{prior}}{(Bayesian models only) the prior of the regression
 coefficients.}
-\item{\code{nboot}, \code{mcreps}}{number of bootstrap and Monte-Carlo samples,
-if used.}
+\item{\code{nboot}, \code{mcreps}}{number of (usable) bootstrap and
+Monte-Carlo samples, if used.}
+\item{\code{nboot.requested}}{number of requested bootstrap samples,
+including failed or inadmissible ones; if fewer than 90\% of them are
+usable, a warning is given.}
 }
 See \link{rmedsem-methods} for functions to print, summarize and extract
 results, \link{effect-sizes} for effect sizes and \code{\link[=plot.rmedsem]{plot.rmedsem()}} for plots.

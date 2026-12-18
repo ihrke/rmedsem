@@ -155,3 +155,21 @@ test_that("interaction terms: exact names first, ambiguous names give an error",
   expect_equal(out$moderation$coefs$moi$coef, 0.1)
   expect_equal(out$moderation$coefs$doi$coef, 0.1)
 })
+
+test_that("mock backend: failed bootstrap samples are reported", {
+  .S3method("med_structure", "mockboot", function(mod, ...)
+    list(package = "mockboot", vars = c("X", "M", "Y"), paths = mod$paths[, c("lhs", "rhs")]))
+  .S3method("med_estimates", "mockboot", function(mod, paths, standardized = TRUE, ...)
+    list(coef = mod$paths, vcov = diag(mod$paths$se^2), standardized = TRUE))
+  .S3method("med_draws", "mockboot", function(mod, paths, standardized = TRUE, ...) {
+    set.seed(1)
+    d <- sapply(seq_len(3), \(i) rnorm(mod$nok, mod$paths$est[i], mod$paths$se[i]))
+    rmedsem:::draws_matrix(rbind(d, matrix(NA, 100 - mod$nok, 3)), "bootstrap")
+  })
+  fit <- function(nok) structure(list(paths = mock_fit()$paths, nok = nok), class = "mockboot")
+  out <- expect_no_warning(rmedsem(fit(95), indep = "X", med = "M", dep = "Y"))
+  expect_equal(c(out$nboot, out$nboot.requested), c(95, 100))
+  expect_warning(out <- rmedsem(fit(60), indep = "X", med = "M", dep = "Y"),
+                 "Only 60 of 100 bootstrap samples \\(60%\\)")
+  expect_equal(c(out$nboot, out$nboot.requested), c(60, 100))
+})

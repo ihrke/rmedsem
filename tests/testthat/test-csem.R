@@ -11,6 +11,12 @@ test_that("cSEM: basic mediation works", {
   "
 
   mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = TRUE)
+  # with disattenuation, many bootstrap samples are inadmissible and dropped by cSEM
+  expect_warning(out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle"),
+                 "bootstrap samples .* could be used")
+  expect_lt(out$nboot, 0.9 * out$nboot.requested)
+  expect_equal(out$nboot.requested, 1000)
+  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = FALSE)
   out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle")
 
   expect_s3_class(out, "rmedsem")
@@ -31,7 +37,7 @@ test_that("cSEM: indirect effect structure is correct", {
     Muscle ~ Appearance + Attractive
   "
 
-  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = TRUE)
+  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = FALSE)
   out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle")
 
   # Sobel and delta should have same coefficient
@@ -54,7 +60,7 @@ test_that("cSEM: effect sizes computed", {
     Muscle ~ Appearance + Attractive
   "
 
-  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = TRUE)
+  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = FALSE)
   out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle",
                  effect.size = c("RIT", "RID"))
 
@@ -76,7 +82,7 @@ test_that("cSEM: uses boot estimation method", {
     Muscle ~ Appearance + Attractive
   "
 
-  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = TRUE)
+  mod <- cSEM::csem(model, .data = na.omit(rmedsem::workout), .disattenuate = FALSE)
   out <- rmedsem(mod, indep = "Attractive", med = "Appearance", dep = "Muscle")
 
   expect_true("boot" %in% names(out))

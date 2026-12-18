@@ -162,8 +162,11 @@ utils::globalVariables(c(
 #'     change of the total effect from W = 0 to 1); see [med_effect].}
 #'   \item{`prior`}{(Bayesian models only) the prior of the regression
 #'     coefficients.}
-#'   \item{`nboot`, `mcreps`}{number of bootstrap and Monte-Carlo samples,
-#'     if used.}
+#'   \item{`nboot`, `mcreps`}{number of (usable) bootstrap and
+#'     Monte-Carlo samples, if used.}
+#'   \item{`nboot.requested`}{number of requested bootstrap samples,
+#'     including failed or inadmissible ones; if fewer than 90% of them are
+#'     usable, a warning is given.}
 #' }
 #' See [rmedsem-methods] for functions to print, summarize and extract
 #' results, [effect-sizes] for effect sizes and [plot.rmedsem()] for plots.
@@ -377,6 +380,13 @@ rmedsem <- function(mod, indep, med, dep,
   mod <- med_prepare(mod, ...)
   est <- path_estimates(mod, paths, standardized, ...)
   draws <- path_draws(mod, paths, est$standardized, ...)
+  if (identical(attr(draws, "type"), "bootstrap") &&
+      nrow(draws) < 0.9 * attr(draws, "requested"))
+    warning(sprintf(paste0("Only %d of %d bootstrap samples (%.0f%%) could be used; the ",
+                           "others failed or were inadmissible. Bootstrap results may be ",
+                           "unreliable."),
+                    nrow(draws), attr(draws, "requested"),
+                    100 * nrow(draws) / attr(draws, "requested")), call.=FALSE)
 
   # inference methods
   methods <- resolve_inference(inference, draws, mcreps, hdi)
@@ -472,8 +482,10 @@ rmedsem <- function(mod, indep, med, dep,
                                   direct[["coef"]], ups, level, hdi, tot.std)
 
   res$prior <- est$prior
-  if ("boot" %in% names(methods))
+  if ("boot" %in% names(methods)) {
     res$nboot <- nrow(draws)
+    res$nboot.requested <- attr(draws, "requested")
+  }
   if ("montc" %in% names(methods))
     res$mcreps <- mcreps
   class(res) <- "rmedsem"
@@ -637,6 +649,9 @@ path_draws <- function(mod, paths, standardized, ...){
   draws <- matrix(0, nrow(d), nrow(paths), dimnames=list(NULL, paths$role))
   draws[, ex$role] <- d
   attr(draws, "type") <- type
+  requested <- attr(d, "requested")
+  attr(draws, "requested") <- if (is.numeric(requested) && length(requested) == 1)
+                                max(requested, nrow(d)) else nrow(d)
   draws
 }
 

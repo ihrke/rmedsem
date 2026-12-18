@@ -178,7 +178,9 @@ printed.}
 \item{\code{med_draws(mod, paths, standardized = TRUE, ...)}}{Bootstrap or
 posterior draws of the regression paths in \code{paths}: a numeric matrix
 with one row per draw and one column per row of \code{paths}, with
-\code{attr(, "type")} set to \code{"bootstrap"} or \code{"posterior"}. The default
+\code{attr(, "type")} set to \code{"bootstrap"} or \code{"posterior"}, and
+optionally \code{attr(, "requested")}, the number of requested bootstrap
+samples including failed ones (the rows are the usable samples). The default
 method returns \code{NULL} (no draws), and the indirect effect is then
 tested with the Monte-Carlo method.}
 \item{\code{med_check(mod, ...)}}{Stops (or warns) for models that are not

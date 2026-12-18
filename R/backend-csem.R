@@ -92,8 +92,14 @@ med_estimates.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
 
 #' @rdname rmedsem-backends
 #' @export
-med_draws.cSEMResults <- function(mod, paths, standardized = TRUE, ...)
-  draws_matrix(csem_resampled(mod, paths, ...), "bootstrap")
+med_draws.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
+  if (!inherits(mod, "cSEMResults_resampled"))
+    mod <- med_prepare(mod, ...)
+  # inadmissible bootstrap samples are dropped by cSEM
+  runs <- mod$Information$Information_resample$Number_of_runs
+  draws <- csem_resampled(mod, paths)
+  draws_matrix(draws, "bootstrap", requested=if (is.null(runs)) nrow(draws) else runs)
+}
 
 #' @rdname rmedsem-backends
 #' @export

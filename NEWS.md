@@ -104,6 +104,12 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* Failed or inadmissible bootstrap samples are reported: the result stores
+  the number of requested samples (`nboot.requested`) and of usable samples
+  (`nboot`), and a warning is given if fewer than 90% are usable. cSEM drops
+  inadmissible bootstrap samples; with its default disattenuation (PLSc),
+  this can be more than half of them (e.g. 72% for the `PoliticalDemocracy`
+  model), which went unnoticed before.
 * lavaan and blavaan: if the mediator or the dependent variable is ordered
   (categorical), a warning says that the paths are effects on its latent
   response variable. The supported variable types are documented in

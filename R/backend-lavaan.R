@@ -125,7 +125,7 @@ med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
       draws <- draws[-error.idx, , drop=FALSE]
     draws <- draws[, free_index(pt, paths), drop=FALSE]
   }
-  draws_matrix(draws, "bootstrap")
+  draws_matrix(draws, "bootstrap", requested=lavaan::lavInspect(mod, "options")$bootstrap)
 }
 
 #' @rdname rmedsem-backends
