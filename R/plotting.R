@@ -7,7 +7,7 @@ plot_effect <- function(res, description=TRUE){
   if (length(res$other.routes) > 0)
     stop(sprintf(paste0("The effect plot is not available: the model has other paths from ",
                         "'%s' to '%s' (%s), so the total effect is not a * b + c."),
-                 res$vars$indep, res$vars$dep, paste(res$other.routes, collapse=", ")),
+                 res$vars$indep, res$vars$dep, format_routes(res$other.routes)),
          call.=FALSE)
   effs <- data.frame(
     eff=factor(c("indirect", "direct", "total"), levels=c("total", "direct", "indirect")),
@@ -32,7 +32,7 @@ plot_effect <- function(res, description=TRUE){
   ggplot2::ggplot(effs, ggplot2::aes(x=value, y=eff, fill=eff)) +
     ggplot2::geom_col(width=0.6) +
     ggplot2::geom_vline(xintercept=0) +
-    ggplot2::geom_text(ggplot2::aes(label=sprintf("%.3f", value),
+    ggplot2::geom_text(ggplot2::aes(label=format_estimate(value, 3),
                                     hjust=ifelse(value >= 0, -0.15, 1.15))) +
     ggplot2::scale_x_continuous(expand=ggplot2::expansion(mult=0.25)) +
     ggplot2::scale_fill_manual(values=c(indirect="#0072B2", direct="#E69F00",

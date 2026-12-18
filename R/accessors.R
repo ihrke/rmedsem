@@ -321,17 +321,18 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
   labs <- ifelse(eff$effect %in% names(labels), labels[eff$effect], eff$effect)
   labs <- ifelse(eff$effect == "indirect" & !is.na(eff$method),
                  sprintf("%s (%s)", labs, method_label(eff$method)), labs)
-  fmt <- function(v) format_fixed(v, digits)
+  fmt <- function(v) format_estimate(v, digits)
+  fmt_fixed <- function(v) format_fixed(v, digits)
   fmt_p <- function(v) ifelse(is.na(v), "", format_p(v, digits))
   bayes <- isTRUE(x$posterior) || "bayes" %in% eff$method
   tab <- if (bayes)
     data.frame(Estimate=fmt(eff$estimate), `Post. SD`=fmt(eff$se),
-               `P(>0)`=fmt(eff$pvpos), `P(<0)`=fmt(eff$pvneg),
+               `P(>0)`=fmt_fixed(eff$pvpos), `P(<0)`=fmt_fixed(eff$pvneg),
                Lower=fmt(eff$lower), Upper=fmt(eff$upper),
                row.names=labs, check.names=FALSE)
   else
     data.frame(Estimate=fmt(eff$estimate), `Std. Err.`=fmt(eff$se),
-               `z-value`=fmt(eff$zval), `p-value`=fmt_p(eff$pval),
+               `z-value`=fmt_fixed(eff$zval), `p-value`=fmt_p(eff$pval),
                Lower=fmt(eff$lower), Upper=fmt(eff$upper),
                row.names=labs, check.names=FALSE)
   cat(sprintf("Effects (%s):\n",
@@ -344,7 +345,7 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
     cat(strwrap(sprintf(paste("Note: 'Total' is a * b + c for '%s' only; the model has other",
                               "paths from '%s' to '%s' (%s)."),
                         x$vars$med, x$vars$indep, x$vars$dep,
-                        paste(x$other.routes, collapse=", ")), width=80), sep="\n")
+                        format_routes(x$other.routes)), width=80), sep="\n")
   if (bayes)
     cat("Posterior means, standard deviations and probabilities of a positive (P(>0))",
         "and negative (P(<0)) effect.\n", sep="\n")
@@ -377,7 +378,7 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
     cat("\nEffect sizes:\n")
     problems <- x$effect.size.problems
     for (i in seq_along(es)) {
-      cat(sprintf("  %s = %s\n", names(es)[i], format_fixed(es[[i]], digits)))
+      cat(sprintf("  %s = %s\n", names(es)[i], fmt(es[[i]])))
       if (names(x$effect.size)[i] %in% names(problems))
         cat_wrapped(sprintf("(not interpreted: %s)", problems[[names(x$effect.size)[i]]]), 6)
     }

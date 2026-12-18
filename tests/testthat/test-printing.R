@@ -308,3 +308,15 @@ test_that("the RID formula shows the absolute values", {
   expect_identical(confint(out, method = "montecarlo"), confint(out, method = "montc"))
   expect_error(coef(out, method = "bootstrap"), "must be one of")
 })
+
+test_that("small estimates are not printed as zero", {
+  expect_identical(format_estimate(c(0.1234, 4.017e-05, -2e-04, 0, NA), 3),
+                   c("0.123", "4.0e-05", "-2.0e-04", "0.000", ""))
+  # the same model in other units of X
+  h <- transform(rmedsem::hsbdemo, math = math * 1e4)
+  fit <- suppressMessages(lavaan::sem("read ~ math\nscience ~ read + math", data = h))
+  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE, seed = 1)
+  txt <- capture.output(print(out), print(summary(out)))
+  expect_false(any(grepl("[0.000, 0.000]", txt, fixed = TRUE)))
+  expect_true(any(grepl("STEP 3.*B=4.0e-05", txt)))
+})

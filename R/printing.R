@@ -78,8 +78,8 @@ print_freq_table <- function(res, digits=3){
   # one row per quantity; fixed decimal places so that all columns use the
   # same precision
   get <- function(n) vapply(res$est.methods, \(m) unname(res[[m]][[n]]), numeric(1))
-  fmt <- function(v) format_fixed(v, digits)
-  mat <- rbind(fmt(get("coef")), fmt(get("se")), fmt(get("zval")),
+  fmt <- function(v) format_estimate(v, digits)
+  mat <- rbind(fmt(get("coef")), fmt(get("se")), format_fixed(get("zval"), digits),
                format_p(get("pval"), digits),
                sprintf("[%s, %s]", fmt(get("lower")), fmt(get("upper"))))
   dimnames(mat) <- list(c("Indirect effect", "Std. Err.", "z-value", "p-value", ci_label(res)),
@@ -113,14 +113,15 @@ print_freq_table <- function(res, digits=3){
 #' @return `NULL` (invisibly)
 #' @noRd
 print_bayes_table <- function(res, digits=3){
-  fmt <- function(v) format_fixed(v, digits)
+  fmt <- function(v) format_estimate(v, digits)
+  fmt_prob <- function(v) format_fixed(v, digits)
   # evidence ratios span many orders of magnitude: significant digits
   fmt_er <- function(x) ifelse(is.na(x), "", ifelse(is.infinite(x), "\u221E",
                                formatC(x, format="fg", digits=digits)))
   column <- function(m) {
     b <- res[[m]]
     get <- function(n) if (n %in% names(b)) b[[n]] else NA_real_
-    c(fmt(get("coef")), fmt(get("se")), fmt(get("pvpos")), fmt(get("pvneg")),
+    c(fmt(get("coef")), fmt(get("se")), fmt_prob(get("pvpos")), fmt_prob(get("pvneg")),
       fmt_er(get("ERpos")), fmt_er(get("ERneg")),
       sprintf("[%s, %s]", fmt(get("lower")), fmt(get("upper"))))
   }
@@ -194,6 +195,20 @@ format_fixed <- function(x, digits){
 }
 
 
+#' Format estimates
+#'
+#' As `format_fixed()`, but numbers that would be rounded to zero are given in
+#' scientific notation (e.g. effects of variables with large units).
+#' @param x numeric vector
+#' @param digits number of decimal places
+#' @return character vector; `NA` becomes `""`
+#' @noRd
+format_estimate <- function(x, digits){
+  small <- !is.na(x) & x != 0 & abs(x) < 0.5*10^-digits
+  ifelse(small, formatC(x, format="e", digits=1), format_fixed(x, digits))
+}
+
+
 #' Format a proportion as a percentage label
 #' @param x a proportion, e.g. 0.95
 #' @return a string, e.g. `"95%"`
@@ -233,7 +248,7 @@ print_bk <- function(res, digits=3, indent=3){
   indstr <- strrep(" ", indent)
   step <- function(i, from, to, role, coef, p)
     sprintf("%sSTEP %d - '%s' -> '%s' (%s) with B=%s and %s\n", indstr, i, from, to, role,
-            format_fixed(coef, digits), format_step_p(p, digits))
+            format_estimate(coef, digits), format_step_p(p, digits))
 
   cat_wrapped(sprintf("%s (significant: p < %s)", bk_name, format(sig_threshold(res))), 0)
   step1 <- step(1, res$vars$indep, res$vars$med, "X -> M", d$coefs$moi, d$pvals$moi)
@@ -280,7 +295,7 @@ print_zlc <- function(res, digits=3, indent=3){
                       format(sig_threshold(res))), 0)
 
   step1 <- sprintf("%sSTEP 1 - '%s' -> '%s' (X -> Y) with B=%s and %s\n", strrep(" ", indent),
-                   res$vars$indep, res$vars$dep, format_fixed(d$coefs$doi, digits),
+                   res$vars$indep, res$vars$dep, format_estimate(d$coefs$doi, digits),
                    format_step_p(d$pvals$doi, digits))
 
   conclusion <- switch(classification(res)$zlc,
@@ -337,7 +352,7 @@ sig_threshold <- function(res){
 #'   description of the problem
 #' @noRd
 effect_size_problem <- function(res, which, digits=3){
-  fmt <- function(x) format_fixed(x, digits)
+  fmt <- function(x) format_estimate(x, digits)
   es <- res$effect.size
   if (which == "RIT" && length(res$other.routes) > 0)
     return("the model has other paths from X to Y")
@@ -385,7 +400,7 @@ print_effectsize <- function(res, digits=3, indent=3){
   es <- res$effect.size
   indstr <- strrep(" ", indent)
   indesstr <- strrep(" ", indent+6)
-  fmt <- function(x) format_fixed(x, digits)
+  fmt <- function(x) format_estimate(x, digits)
 
   if(length(es)>0){
     cat("Effect sizes\n")
@@ -449,12 +464,12 @@ print_moderation <- function(res, ci_moderation=FALSE, digits=3){
                      sprintf("%s -> %s", total$rhs, total$lhs)))
   n.direct <- length(direct)
 
-  fmt <- function(x) format_fixed(x, digits)
+  fmt <- function(x) format_estimate(x, digits)
   bayes <- is_bayes(res)
   fmt_mod <- function(label, e) {
     # no p-values for posterior summaries
     test <- if (!bayes) paste0(", ", format_step_p(e$pval, digits, sep=" "))
-            else if (!is.null(e$pvpos)) sprintf(", P(>0) = %s", fmt(e$pvpos)) else ""
+            else if (!is.null(e$pvpos)) sprintf(", P(>0) = %s", format_fixed(e$pvpos, digits)) else ""
     out <- sprintf("   %s | %s: B = %s, %s = %s%s\n", label, moderator, fmt(e$coef),
                    if (bayes) "SD" else "se", fmt(e$se), test)
     if (ci_moderation)
