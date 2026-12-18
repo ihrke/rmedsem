@@ -73,6 +73,11 @@ for (name in names(regression_cases)) {
     skip_on_cran()
     case <- regression_cases[[name]]
     for (p in case$pkg) skip_if_not_installed(p)
+    # modsem <= 1.0.24 corrected the standardized interaction effect in one
+    # equation only (modsem issue 205), and the references contain this error;
+    # newer versions are tested in test-modsem.R
+    if (case$fit == "modsem_int")
+      skip_if(utils::packageVersion("modsem") > "1.0.24", "modsem > 1.0.24")
     ref <- readRDS(ref_path(name))
     new <- unclass(regression_run(case))
 

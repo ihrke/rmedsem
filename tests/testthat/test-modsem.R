@@ -230,3 +230,28 @@ test_that("modsem: non-convergence gives a warning", {
   fit$convergence <- FALSE
   expect_warning(med_check(fit), "did not converge")
 })
+
+test_that("modsem LMS: standardized results do not depend on the equation order", {
+  skip_on_cran()
+  # fixed in modsem 1.0.25 (modsem issue 205)
+  skip_if_not_installed("modsem", "1.0.25")
+  measurement <- paste(mchoice_measurement, "
+    smv =~ smv_kind + smv_caring + smv_understanding +
+      smv_make_laughh + smv_funny + smv_sociable
+  ")
+  first <- "SelfEst ~ OwnLook + smv + smv:OwnLook\n"
+  second <- "MentWell ~ OwnLook + SelfEst + smv + smv:OwnLook\n"
+  out <- lapply(c(paste0(measurement, first, second), paste0(measurement, second, first)),
+                function(m) {
+    fit <- modsem::modsem(m, data = rmedsem::mchoice, method = "lms")
+    rmedsem(fit, "smv:OwnLook", "SelfEst", "MentWell", inference = c("sobel", "delta"),
+            primary = "delta")
+  })
+  columns <- c("coef", "se")
+  for (el in c("delta", "direct.effect", "total.effect"))
+    expect_equal(out[[1]][[el]][columns], out[[2]][[el]][columns], tolerance = 0.01,
+                 label = el)
+  # corrected estimates given in the modsem issue
+  expect_equal(out[[1]]$delta[["coef"]], -0.1362 * 0.5215, tolerance = 0.01)
+  expect_equal(out[[1]]$direct.effect[["coef"]], -0.0072, tolerance = 0.02)
+})
