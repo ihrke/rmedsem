@@ -189,36 +189,42 @@ mod.txt <- "
 mod <- lavaan::sem(mod.txt, data = mchoice)
 rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 #> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
+#> Model estimated with package 'lavaan' (N = 1067)
 #> Mediation effect: 'OwnLook' -> 'SelfEst' -> 'MentWell'
 #> 
 #>                          Sobel          Delta    Monte-Carlo
 #> Indirect effect          0.327          0.327          0.327
-#> Std. Err.                0.027          0.029          0.029
-#> z-value                 12.132         11.419         11.323
-#> p-value                 <2e-16         <2e-16         <2e-16
-#> CI              [0.274, 0.380] [0.271, 0.384] [0.273, 0.386]
+#> Std. Err.                0.027          0.029          0.028
+#> z-value                 12.132         11.419         11.493
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.274, 0.380] [0.271, 0.384] [0.273, 0.384]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
 #>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.583 and p<0.001
 #>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.561 and p<0.001
 #>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.076 and p=0.065
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
+#>             As STEP 1, STEP 2 and the Sobel test above are significant and STEP
+#>             3 is not, the mediation is classified as complete (a nonsignificant
+#>             direct effect does not show that it is zero).
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.076 and p=0.065
-#>             As the Monte-Carlo test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.076 and p=0.065
+#>             As the Monte-Carlo test above is significant and STEP 1 is not, the
+#>             mediation is classified as indirect-only (full) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
 #>          (0.327/0.404) = 0.811
 #>          Meaning that about 81% of the effect of 'OwnLook'
 #>          on 'MentWell' is mediated by 'SelfEst'
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.076 is not significant (p = 0.065)
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          RID is not reported: direct effect 0.076 is not significant, p = 0.065
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
 #>          v(unadj) = 0.107, v(adj) = 0.106
 #> 

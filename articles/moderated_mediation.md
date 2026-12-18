@@ -9,8 +9,16 @@ referred to as moderated mediation or mediated moderation effects
 (Preacher et al., 2007).
 
 Currently, `rmedsem` implements moderated mediation and mediated
-moderation. Mediated moderation is available for cases corresponding to
-“Model 2” from Preacher et al., 2007 shown in the following graph:
+moderation. Both work with every backend whose models contain
+interaction terms, e.g. `modsem` and `plssem` models with latent
+interactions, or `lavaan` models with an interaction `X:W` of observed
+variables or with a product-indicator latent variable named after the
+two interacting variables (e.g. `OwnLookOwnPers`). The examples below
+use `modsem`; the [last
+one](#observed-variables-and-effects-at-other-values-of-the-moderator)
+uses observed variables and `lavaan`. Mediated moderation is available
+for cases corresponding to “Model 2” from Preacher et al., 2007 shown in
+the following graph:
 
 ![](moderated_mediation_files/figure-html/unnamed-chunk-2-1.png)
 
@@ -18,21 +26,21 @@ Mathematically, this model can be specified as
 
 ``` math
 \begin{align*}
-M &= a_0 + a_1 X + a_2 W + a_3 (X \times W) + \varepsilon_M\\
-Y &= b_0 + b_1 M + b_2 X + b_3 (X \times W) + \varepsilon_Y
+M &= i_M + a X + a_2 W + a_3 (X \times W) + \varepsilon_M\\
+Y &= i_Y + b M + c X + c_2 W + c_3 (X \times W) + \varepsilon_Y
 \end{align*}
 ```
 
 where $`X`$ is the independent variable, $`Y`$ is the dependent
 variable, $`M`$ is the mediator, and $`W`$ is the moderator. The
-interaction term $`X \times W`$ is included in the equations for $`M`$
-and $`Y`$.
+moderator and the interaction term $`X \times W`$ are included in the
+equations for $`M`$ and $`Y`$.
 
-To estimate moderated mediation and mediated moderation with `rmedsem`,
-we need to specify the model using the [`modsem`](https://modsem.org)
-package which allows to estimate structural equation models with
-interaction terms using `lavaan`. We specify and estimate the following
-model (corresponding to the conceptual model above) using the dataset
+Here, the variables are latent. We therefore specify the model with the
+[`modsem`](https://modsem.org) package, which estimates structural
+equation models with latent interaction terms. We specify and estimate
+the following model (corresponding to the conceptual model above) using
+the dataset
 [`rmedsem::mchoice`](https://ihrke.github.io/rmedsem/reference/mchoice.md):
 
 ``` r
@@ -63,39 +71,52 @@ through `M`. In our example, we can test whether the interaction between
 ``` r
 
 library(rmedsem)
-rmedsem(indep="OwnPers:OwnLook", dep="MentWell", med="SelfEst", mod=est)
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'modsem'
+med.mod <- rmedsem(indep="OwnPers:OwnLook", dep="MentWell", med="SelfEst", mod=est,
+                   standardized=FALSE, seed=1)
+med.mod
+#> Significance testing of indirect effect (unstandardized)
+#> Model estimated with package 'modsem' (N = 1067)
 #> Mediation effect: 'OwnPers:OwnLook' -> 'SelfEst' -> 'MentWell'
 #> 
 #>                            Sobel            Delta      Monte-Carlo
-#> Indirect effect           -0.081           -0.081           -0.081
-#> Std. Err.                  0.020            0.020            0.020
-#> z-value                   -4.019           -4.020           -4.033
-#> p-value                 5.84e-05         5.82e-05         5.50e-05
-#> CI              [-0.121, -0.042] [-0.121, -0.042] [-0.121, -0.043]
+#> Indirect effect           -0.235           -0.235           -0.235
+#> Std. Err.                  0.060            0.060            0.060
+#> z-value                   -3.915           -3.918           -3.902
+#> p-value                   <0.001           <0.001           <0.001
+#> 95% CI          [-0.353, -0.118] [-0.353, -0.118] [-0.356, -0.123]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
-#>    STEP 1 - 'OwnPers:OwnLook' -> 'SelfEst' (X -> M) with B=-0.155 and p<0.001
-#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.521 and p<0.001
-#>    STEP 3 - 'OwnPers:OwnLook' -> 'MentWell' (X -> Y) with B=-0.007 and p=0.812
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
+#>    STEP 1 - 'OwnPers:OwnLook' -> 'SelfEst' (X -> M) with B=-0.513 and p<0.001
+#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.459 and p<0.001
+#>    STEP 3 - 'OwnPers:OwnLook' -> 'MentWell' (X -> Y) with B=-0.024 and p=0.812
+#>             As STEP 1, STEP 2 and the Sobel test above are significant and STEP
+#>             3 is not, the mediation is classified as complete (a nonsignificant
+#>             direct effect does not show that it is zero).
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'OwnPers:OwnLook' -> 'MentWell' (X -> Y) with B=-0.007 and p=0.812
-#>             As the Monte-Carlo test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnPers:OwnLook' -> 'MentWell' (X -> Y) with B=-0.024 and p=0.812
+#>             As the Monte-Carlo test above is significant and STEP 1 is not, the
+#>             mediation is classified as indirect-only (full) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
-#>          RIT is not reported: total effect 0.088 is too small (< 0.2)
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.007 is not significant (p = 0.812)
+#>          RIT is not reported: standardized total -0.088 is too small (< 0.2)
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          RID is not reported: direct effect 0.024 is not significant, p = 0.812
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
 #>          v(unadj) = 0.007, v(adj) = 0.006
 ```
+
+We use unstandardized effects (`standardized=FALSE`) here, because
+standardized coefficients of interaction terms depend on how a package
+standardizes them. With a `moderator`, as in the next section, this is
+the default.
 
 ## Moderated Mediation
 
@@ -107,66 +128,98 @@ from `OwnLook` to `MentWell` through `SelfEst` depends on `OwnPers`.
 
 ``` r
 
-rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est,
-        moderator="OwnPers")
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'modsem'
+mod.med <- rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est,
+                   moderator="OwnPers", seed=1)
+mod.med
+#> Significance testing of indirect effect (unstandardized)
+#> Model estimated with package 'modsem' (N = 1067)
 #> Mediation effect: 'OwnLook' -> 'SelfEst' -> 'MentWell'
+#> Moderator: 'OwnPers' (indirect, direct and total effects at OwnPers = 0)
 #> 
 #>                          Sobel          Delta    Monte-Carlo
-#> Indirect effect          0.253          0.253          0.253
-#> Std. Err.                0.028          0.028          0.028
-#> z-value                  8.897          8.886          8.916
-#> p-value                 <2e-16         <2e-16         <2e-16
-#> CI              [0.197, 0.309] [0.197, 0.309] [0.198, 0.311]
+#> Indirect effect          0.232          0.232          0.232
+#> Std. Err.                0.031          0.031          0.031
+#> z-value                  7.563          7.552          7.549
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.172, 0.292] [0.172, 0.292] [0.173, 0.293]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
-#>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.486 and p<0.001
-#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.521 and p<0.001
-#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.011 and p=0.809
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
+#>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.506 and p<0.001
+#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.459 and p<0.001
+#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.010 and p=0.810
+#>             As STEP 1, STEP 2 and the Sobel test above are significant and STEP
+#>             3 is not, the mediation is classified as complete (a nonsignificant
+#>             direct effect does not show that it is zero).
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.011 and p=0.809
-#>             As the Monte-Carlo test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.010 and p=0.810
+#>             As the Monte-Carlo test above is significant and STEP 1 is not, the
+#>             mediation is classified as indirect-only (full) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
-#>          (0.253/0.265) = 0.957
+#>          (0.232/0.243) = 0.957
 #>          Meaning that about 96% of the effect of 'OwnLook'
 #>          on 'MentWell' is mediated by 'SelfEst'
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.011 is not significant (p = 0.809)
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          RID is not reported: direct effect 0.010 is not significant, p = 0.810
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
 #>          v(unadj) = 0.064, v(adj) = 0.063
 #> 
 #> 
-#> Direct moderation effects
-#>    OwnLook -> SelfEst             | OwnPers: B = -0.155, se = 0.037, p = 0.000
-#>    OwnLook -> MentWell            | OwnPers: B = -0.007, se = 0.030, p = 0.812
+#> Moderation by 'OwnPers': changes of the effects from OwnPers = 0 to 1
 #> 
-#> Indirect moderation effect
-#>    OwnLook -> SelfEst -> MentWell | OwnPers: B = -0.081, se = 0.020, p = 0.000
+#> Direct moderation effects
+#>    OwnLook -> SelfEst             | OwnPers: B = -0.513, se = 0.122, p < 0.001
+#>    OwnLook -> MentWell            | OwnPers: B = -0.024, se = 0.100, p = 0.812
+#> 
+#> Indirect moderation effect, IE(1) - IE(0)
+#>    OwnLook -> SelfEst -> MentWell | OwnPers: B = -0.235, se = 0.061, p < 0.001
 #> 
 #> Total moderation effect
-#>    OwnLook -> MentWell            | OwnPers: B = -0.088, se = 0.034, p = 0.009
+#>    OwnLook -> MentWell            | OwnPers: B = -0.259, se = 0.108, p = 0.016
 ```
 
-In this case the difference between a *moderated mediation* and
-*mediated moderation* is purely semantic. Indeed, the indirect and total
-moderation effect when interpreted as a moderated mediation is the exact
-same as the indirect and total effect in the previous example ($`.07`$
-and $`.08`$).
+### What do the moderation effects mean?
 
-That being said, moderated mediations can be more complex in nature than
-mediated moderations, where the moderating variable `W` can affect the
-paths of model differently. Here we can for example see a moderated
-mediation where `OwnPers` not only affects the path from `OwnLook` to
-`SelfEst` and `OwnLook` to `MentWell`, but also the path from `SelfEst`
-to `MentWell`.
+With the paths $`a(w) = a + a_3 w`$ from `X` to `M` and $`b`$ from `M`
+to `Y`, the indirect effect at the value $`w`$ of the moderator is
+$`IE(w) = (a + a_3 w)\, b`$. The output contains
+
+- the indirect, direct and total effects at $`w = 0`$, which is the mean
+  of the latent moderator `OwnPers`, and
+- the moderation effects, which are the changes of these effects if
+  $`w`$ increases from 0 to 1. For the indirect effect this is
+  $`IE(1) - IE(0) = a_3 b`$, the index of moderated mediation (Hayes,
+  2015).
+
+In our example, the indirect effect is 0.232 at the mean of `OwnPers`
+and changes by -0.235 per unit of `OwnPers`.
+
+### Relation to mediated moderation
+
+In this model, where `OwnPers` does not moderate the path from `M` to
+`Y`, *moderated mediation* and *mediated moderation* give the same
+numbers but answer different questions: whether the indirect effect of
+`X` depends on `W`, or whether the effect of the interaction on `Y` is
+carried by `M`. The indirect and total moderation effects of the
+moderated mediation (-0.235 and -0.259) are the same as the indirect and
+total effects of the interaction term in the mediated moderation (-0.235
+and -0.259).
+
+### Several moderated paths
+
+Moderated mediations can be more complex than mediated moderations,
+because the moderator `W` can affect each path of the model differently.
+The following model is a moderated mediation where `OwnPers` not only
+affects the path from `OwnLook` to `SelfEst` and `OwnLook` to
+`MentWell`, but also the path from `SelfEst` to `MentWell`.
 
 ``` r
 
@@ -185,56 +238,153 @@ est2 <- modsem(model2, data = rmedsem::mchoice, method="lms")
 ```
 
 [`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md) will
-automatically detect the paths wich are moderated by the `moderator` and
+automatically detect the paths that are moderated by the `moderator` and
 tailor the output accordingly.
 
 ``` r
 
 rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est2,
-        moderator="OwnPers")
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'modsem'
+        moderator="OwnPers", seed=1)
+#> Significance testing of indirect effect (unstandardized)
+#> Model estimated with package 'modsem' (N = 1067)
 #> Mediation effect: 'OwnLook' -> 'SelfEst' -> 'MentWell'
+#> Moderator: 'OwnPers' (indirect, direct and total effects at OwnPers = 0)
 #> 
 #>                          Sobel          Delta    Monte-Carlo
-#> Indirect effect          0.250          0.250          0.250
-#> Std. Err.                0.028          0.028          0.028
-#> z-value                  8.820          8.873          8.866
-#> p-value                 <2e-16         <2e-16         <2e-16
-#> CI              [0.195, 0.306] [0.195, 0.306] [0.197, 0.306]
+#> Indirect effect          0.231          0.231          0.231
+#> Std. Err.                0.031          0.030          0.030
+#> z-value                  7.566          7.609          7.611
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.172, 0.291] [0.172, 0.291] [0.173, 0.292]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
-#>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.488 and p<0.001
-#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.513 and p<0.001
-#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.031 and p=0.523
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
+#>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.508 and p<0.001
+#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.456 and p<0.001
+#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.028 and p=0.522
+#>             As STEP 1, STEP 2 and the Sobel test above are significant and STEP
+#>             3 is not, the mediation is classified as complete (a nonsignificant
+#>             direct effect does not show that it is zero).
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.031 and p=0.523
-#>             As the Monte-Carlo test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.028 and p=0.522
+#>             As the Monte-Carlo test above is significant and STEP 1 is not, the
+#>             mediation is classified as indirect-only (full) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
-#>          (0.250/0.281) = 0.891
+#>          (0.231/0.260) = 0.891
 #>          Meaning that about 89% of the effect of 'OwnLook'
 #>          on 'MentWell' is mediated by 'SelfEst'
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.031 is not significant (p = 0.523)
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          RID is not reported: direct effect 0.028 is not significant, p = 0.522
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
 #>          v(unadj) = 0.063, v(adj) = 0.062
 #> 
 #> 
-#> Direct moderation effects
-#>    OwnLook -> SelfEst             | OwnPers: B = -0.137, se = 0.029, p = 0.000
-#>    SelfEst -> MentWell            | OwnPers: B = 0.082, se = 0.045, p = 0.069
-#>    OwnLook -> MentWell            | OwnPers: B = -0.085, se = 0.054, p = 0.116
+#> Moderation by 'OwnPers': changes of the effects from OwnPers = 0 to 1
 #> 
-#> Indirect moderation effect
-#>    OwnLook -> SelfEst -> MentWell | OwnPers: B = -0.042, se = 0.024, p = 0.082
+#> Direct moderation effects
+#>    OwnLook -> SelfEst             | OwnPers: B = -0.514, se = 0.121, p < 0.001
+#>    SelfEst -> MentWell            | OwnPers: B = 0.261, se = 0.145, p = 0.072
+#>    OwnLook -> MentWell            | OwnPers: B = -0.247, se = 0.159, p = 0.120
+#> 
+#> Indirect moderation effect, IE(1) - IE(0)
+#>    OwnLook -> SelfEst -> MentWell | OwnPers: B = -0.236, se = 0.091, p = 0.010
+#>    (a and b are moderated, the change depends on OwnPers; slope at 0:)
+#>    OwnLook -> SelfEst -> MentWell | OwnPers: B = -0.102, se = 0.093, p = 0.277
 #> 
 #> Total moderation effect
-#>    OwnLook -> MentWell            | OwnPers: B = -0.126, se = 0.045, p = 0.005
+#>    OwnLook -> MentWell            | OwnPers: B = -0.483, se = 0.180, p = 0.007
 ```
+
+Now both paths of the indirect effect are moderated, so that
+$`IE(w) = (a + a_3 w)(b + b_3 w)`$, where $`b_3`$ is the coefficient of
+$`M \times W`$, is not a linear function of $`w`$. The change
+$`IE(1) - IE(0)`$ then applies only to the step from 0 to 1. The output
+also contains the slope of the indirect effect at $`w = 0`$.
+
+## Observed variables and effects at other values of the moderator
+
+With observed variables, the model can be estimated with `lavaan` and an
+interaction term `X:W`. In the `hsbdemo` data, the effect of `math` on
+`read` may depend on the score in social studies (`socst`). Center X and
+W first, so that 0 is the mean:
+
+``` r
+
+dat <- transform(hsbdemo, math = math - mean(math), socst = socst - mean(socst))
+model <- "
+  read ~ math + socst + math:socst
+  science ~ read + math + socst + math:socst
+"
+fit <- lavaan::sem(model, data = dat)
+out <- rmedsem(fit, indep = "math", med = "read", dep = "science",
+               moderator = "socst", seed = 1)
+summary(out)
+#> Mediation analysis: 'math' -> 'read' -> 'science'
+#> Estimated with 'lavaan' (unstandardized), N = 200
+#> Moderator: 'socst'; the indirect, direct and total effects are those at socst =
+#> 0, the moderation effects their changes from socst = 0 to 1.
+#> 
+#> Effects (95% CI):
+#>                        Estimate Std. Err. z-value p-value   Lower Upper
+#> Indirect (Sobel)          0.174     0.042   4.159  <0.001   0.092 0.256
+#> Indirect (Delta)          0.174     0.042   4.159  <0.001   0.092 0.256
+#> Indirect (Monte-Carlo)    0.174     0.042   4.160  <0.001   0.097 0.259
+#> Direct                    0.399     0.074   5.402  <0.001   0.254 0.543
+#> Total                     0.573     0.071   8.061  <0.001   0.432 0.711
+#> Indirect moderation       0.004     0.002   1.949   0.051 4.1e-04 0.009
+#> Direct moderation        -0.007     0.005  -1.256   0.209  -0.017 0.004
+#> Total moderation         -0.003     0.006  -0.478   0.633  -0.014 0.008
+#> 
+#> Type of mediation (significant: p < 0.05):
+#>   Baron & Kenny (Iacobucci et al., 2007): partial mediation
+#>   Zhao, Lynch & Chen: complementary (partial) mediation
+#>     (indirect effect significant if the 95% CI of Monte-Carlo excludes 0)
+#> 
+#> Effect sizes:
+#>   RIT = 0.304
+#>   RID = 0.436
+#>   Upsilon = 0.026
+#>   Upsilon (unadj.) = 0.027
+```
+
+The indirect, direct and total effects are those at `socst = 0`, here
+the mean. The moderation effects are their changes if `socst` increases
+by one point.
+
+For the effects at another value of W, subtract this value from W and
+fit the model again. For example, for one standard deviation below and
+above the mean:
+
+``` r
+
+at <- c(low = -1, high = 1) * sd(dat$socst)
+sapply(at, function(w) {
+  fit.w <- lavaan::sem(model, data = transform(dat, socst = socst - w))
+  out.w <- rmedsem(fit.w, indep = "math", med = "read", dep = "science",
+                   moderator = "socst", seed = 1)
+  c(indirect = coef(out.w)[["indirect"]], confint(out.w, parm = "indirect")[1, ])
+})
+#>                 low      high
+#> indirect 0.13003433 0.2176343
+#> 2.5 %    0.05564739 0.1216468
+#> 97.5 %   0.21921173 0.3233837
+```
+
+A difference between these two effects is tested by the moderation
+effect, not by comparing which of them is significant.
+
+## References
+
+- Hayes, A. F. (2015). An index and test of linear moderated mediation.
+  Multivariate Behavioral Research, 50(1), 1-22.
+- Preacher, K. J., Rucker, D. D., & Hayes, A. F. (2007). Addressing
+  moderated mediation hypotheses: Theory, methods, and prescriptions.
+  Multivariate Behavioral Research, 42(1), 185-227.

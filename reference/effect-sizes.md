@@ -55,11 +55,14 @@ A numeric scalar.
 
 - `RIT()`:
 
-  Ratio of the indirect to the total effect, \|indirect\| / \|total\|,
-  i.e., the proportion of the total effect that is mediated. Following
-  Kenny (see <https://davidakenny.net/cm/mediate.htm>), it should only
-  be interpreted if the total effect is not too small (\|total\| \>= 0.2
-  for standardized coefficients).
+  Ratio of the indirect to the total effect, indirect / total, i.e., the
+  proportion of the total effect that is mediated. It is a proportion
+  only if the indirect and direct effects have the same sign; with
+  opposite signs (competitive mediation), it can be negative or larger
+  than 1. Following Kenny (see
+  <https://davidakenny.net/cm/mediate.htm>), it should only be
+  interpreted if the standardized total effect is not too small
+  (\|total\| \>= 0.2).
 
 - `RID()`:
 
@@ -71,13 +74,17 @@ A numeric scalar.
   R-squared-type measure of the variance in Y explained indirectly by X
   through M, computed from standardized coefficients.
 
-`RIT()` and `RID()` give a warning (and the printed output of
-[`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md) does
-not report them) if they should not be interpreted: RIT if the total
-effect is small (\|total\| \< 0.2), RID if the direct effect is not
-significant (p-value not below `p.threshold`), as the ratio is then
-unstable. Both also warn if the indirect effect is larger than the total
-effect.
+`RIT()` and `RID()` give a warning (and
+[`print()`](https://rdrr.io/r/base/print.html) does not report them and
+[`summary()`](https://rdrr.io/r/base/summary.html) marks them as not
+interpreted) if they should not be interpreted: RIT if the indirect and
+direct effects have opposite signs, if the standardized total effect is
+small (\|total\| \< 0.2; also for unstandardized results), or if the
+model has other paths from X to Y or an interaction of X and M; RID if
+the direct effect is not significant (p-value not below `p.threshold`),
+as the ratio is then unstable. `RIT()` also gives a warning if the model
+has no standardized estimates to check the size of the total effect.
+Both are `NA` if their denominator is zero.
 
 ## References
 

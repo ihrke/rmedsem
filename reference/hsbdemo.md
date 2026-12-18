@@ -95,36 +95,41 @@ str(hsbdemo)
 mod <- lavaan::sem("read ~ math\nscience ~ read + math", data = hsbdemo)
 rmedsem(mod, indep = "math", med = "read", dep = "science")
 #> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
+#> Model estimated with package 'lavaan' (N = 200)
 #> Mediation effect: 'math' -> 'read' -> 'science'
 #> 
 #>                          Sobel          Delta    Monte-Carlo
 #> Indirect effect          0.251          0.251          0.251
-#> Std. Err.                0.046          0.046          0.045
-#> z-value                  5.501          5.446          5.506
-#> p-value               3.79e-08       5.15e-08       3.67e-08
-#> CI              [0.161, 0.340] [0.160, 0.341] [0.165, 0.341]
+#> Std. Err.                0.046          0.046          0.046
+#> z-value                  5.501          5.446          5.393
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.161, 0.340] [0.160, 0.341] [0.165, 0.347]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
 #>    STEP 1 - 'math' -> 'read' (X -> M) with B=0.662 and p<0.001
 #>    STEP 2 - 'read' -> 'science' (M -> Y) with B=0.378 and p<0.001
 #>    STEP 3 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As STEP 1, STEP 2 and STEP 3 as well as the Sobel's test above
-#>             are significant the mediation is partial.
+#>             As STEP 1, STEP 2, STEP 3 and the Sobel test above are significant,
+#>             the mediation is classified as partial.
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As the Monte-Carlo test above is significant, STEP 1 is
-#>             significant and their coefficients point in same direction,
-#>             there is complementary mediation (partial mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
+#>             As the Monte-Carlo test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
 #>          (0.251/0.631) = 0.397
 #>          Meaning that about 40% of the effect of 'math'
 #>          on 'science' is mediated by 'read'
-#>    RID = (Indirect effect / Direct effect)
+#>    RID = (|Indirect effect| / |Direct effect|)
 #>          (0.251/0.380) = 0.659
 #>          That is, the mediated effect is about 0.7 times as
 #>          large as the direct effect of 'math' on 'science'

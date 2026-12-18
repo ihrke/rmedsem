@@ -1,353 +1,148 @@
 # rmedsem
 
-The goal of rmedsem is to conduct a mediation analysis based on a
-structural equation model (SEM), including observed and/or latent
-variables as well as combination of observed and latent variables. The
-package supports:
+rmedsem runs a mediation analysis of a structural equation model (SEM).
+Features:
 
-- covariance-based SEM estimated with the
-  [lavaan](https://lavaan.ugent.be/) package
-- PLS-SEM estimated using
-  [cSEM](https://cran.r-project.org/package=cSEM) or
-  [plssem](https://cran.r-project.org/package=plssem)
-- Bayesian SEM estimated using
-  [blavaan](https://cran.r-project.org/package=blavaan)
-
-The `rmedsem` package also supports estimating [moderated mediation and
-mediated
-moderation](https://ihrke.github.io/rmedsem/articles/moderated_mediation.html)
-models using the [modsem](https://modsem.org) package.
-
-Currently, only continuous independent and mediator variables are
-supported. See [this
-article](https://ihrke.github.io/rmedsem/articles/mediation_technical.html)
-for technical details on the estimation procedure used.
-
-See the examples in the section below and refer to the
-[`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md)
-documentation. Examples covering the different estimation methods
-(CB-SEM, PLS-SEM, Bayesian SEM) are detailed in [this
-article](https://ihrke.github.io/rmedsem/articles/estimation_methods.html).
+- **Latent variables** as well as observed variables
+- **Multiple estimators/packages**: covariance-based SEM
+  ([lavaan](https://lavaan.ugent.be/)), PLS-SEM
+  ([cSEM](https://cran.r-project.org/package=cSEM),
+  [plssem](https://cran.r-project.org/package=plssem)), Bayesian SEM
+  ([blavaan](https://cran.r-project.org/package=blavaan)) and latent
+  interactions ([modsem](https://modsem.org))
+- **Multiple tests of the indirect effect**: Sobel, delta, Monte-Carlo,
+  bootstrap or posterior, with the type of mediation and effect sizes
+- **Moderated mediation** and mediated moderation
+- **Extensible** with further tests and estimation packages
 
 ## Installation
 
-You can install the released version of rmedsem from
-[CRAN](https://CRAN.R-project.org/package=rmedsem) with:
+The released version from CRAN:
 
 ``` r
 
 install.packages("rmedsem")
 ```
 
-The development version can be installed from
-[GitHub](https://github.com/ihrke/rmedsem) with:
+Or the development version from GitHub:
 
 ``` r
 
-# install.packages("pak")
 pak::pak("ihrke/rmedsem")
 ```
 
-## Getting started
+## Example
 
-We start with a simple example using the `hsbdemo` dataset included in
-`rmedsem`. In this model, we include only observed variables and have a
-simple case in which mathematical skills `math` directly affect
-performance in science-related areas `science` and where part of this
-association is mediated through their ability to `read`.
+Is the association between seeing oneself as attractive and mental
+well-being mediated by self-esteem? All three are latent variables, each
+measured with three survey items (`mchoice` data, included in the
+package):
 
 ``` mermaid
 graph LR
-    math --> read
-    read --> science
-    math --> science
+    OwnLook([OwnLook]) --> SelfEst([SelfEst])
+    SelfEst --> MentWell([MentWell])
+    OwnLook --> MentWell
 ```
-
-We can express this model in `lavaan` syntax as follows:
-
-``` r
-
-mod.txt <- "
-  read ~ math
-  science ~ read + math
-"
-```
-
-Once specified, we can use `lavaan` to fit the model using CB-SEM:
-
-``` r
-
-library(lavaan)
-mod <- lavaan::sem(mod.txt, data=rmedsem::hsbdemo)
-```
-
-We can inspect the estimated coefficients using `lavaan`s methods
-([`summary()`](https://rdrr.io/r/base/summary.html) etc). To run the
-mediation analysis, we use
-[`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md) and
-specify the independent variable (`indep="math"`), the mediator
-(`med="read"`) and the dependent variable (`dep="science"`). The output
-is captured in an output object `out` which implements a printing
-function
-([`print.rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md))
-to show a summary of the results:
 
 ``` r
 
 library(rmedsem)
-out <- rmedsem(mod, indep="math", med="read", dep="science")
-print(out)
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
-#> Mediation effect: 'math' -> 'read' -> 'science'
-#> 
-#>                          Sobel          Delta    Monte-Carlo
-#> Indirect effect          0.251          0.251          0.251
-#> Std. Err.                0.046          0.046          0.047
-#> z-value                  5.501          5.446          5.374
-#> p-value               3.79e-08       5.15e-08       7.71e-08
-#> CI              [0.161, 0.340] [0.160, 0.341] [0.160, 0.343]
-#> 
-#> Baron and Kenny approach to testing mediation
-#>    STEP 1 - 'math' -> 'read' (X -> M) with B=0.662 and p<0.001
-#>    STEP 2 - 'read' -> 'science' (M -> Y) with B=0.378 and p<0.001
-#>    STEP 3 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As STEP 1, STEP 2 and STEP 3 as well as the Sobel's test above
-#>             are significant the mediation is partial.
-#> 
-#> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As the Monte-Carlo test above is significant, STEP 1 is
-#>             significant and their coefficients point in same direction,
-#>             there is complementary mediation (partial mediation).
-#> 
-#> Effect sizes
-#>    RIT = (Indirect effect / Total effect)
-#>          (0.251/0.631) = 0.397
-#>          Meaning that about 40% of the effect of 'math'
-#>          on 'science' is mediated by 'read'
-#>    RID = (Indirect effect / Direct effect)
-#>          (0.251/0.380) = 0.659
-#>          That is, the mediated effect is about 0.7 times as
-#>          large as the direct effect of 'math' on 'science'
-#>    Upsilon (v) = Variance in Y explained indirectly by X through M
-#>          v(unadj) = 0.063, v(adj) = 0.061
-```
 
-The result reports the estimated indirect effect using the Sobel, Delta
-and Monte-Carlo methods (see [technical
-details](https://ihrke.github.io/rmedsem/articles/mediation_technical.html))
-and also explains the Baron-Kenny procedure in detail.
+model <- "
+  OwnLook  =~ smv_attr_face + smv_attr_body + smv_sexy
+  SelfEst  =~ ses_satis + ses_qualities + ses_able_todo
+  MentWell =~ mwb_optimistic + mwb_useful + mwb_energy
 
-A compact overview of the effects, the type of mediation and the effect
-sizes is provided by [`summary()`](https://rdrr.io/r/base/summary.html):
+  SelfEst  ~ OwnLook
+  MentWell ~ OwnLook + SelfEst
+"
+fit <- lavaan::sem(model, data = mchoice)
 
-``` r
-
+out <- rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell", seed = 1)
 summary(out)
-#> Mediation analysis: 'math' -> 'read' -> 'science'
-#> Estimated with 'lavaan' (standardized), N = 200
+#> Mediation analysis: 'OwnLook' -> 'SelfEst' -> 'MentWell'
+#> Estimated with 'lavaan' (standardized), N = 1067
 #> 
 #> Effects (95% CI):
-#>                        Estimate Std. Err. z-value  p-value Lower Upper
-#> Indirect (Sobel)          0.251     0.046   5.501 3.79e-08 0.161 0.340
-#> Indirect (Delta)          0.251     0.046   5.446 5.15e-08 0.160 0.341
-#> Indirect (Monte-Carlo)    0.251     0.047   5.374 7.71e-08 0.160 0.343
-#> Direct                    0.380     0.065         4.43e-09 0.253 0.507
-#> Total                     0.631     0.037                  0.559 0.703
+#>                        Estimate Std. Err. z-value p-value  Lower Upper
+#> Indirect (Sobel)          0.327     0.027  12.132  <0.001  0.274 0.380
+#> Indirect (Delta)          0.327     0.029  11.419  <0.001  0.271 0.384
+#> Indirect (Monte-Carlo)    0.327     0.028  11.499  <0.001  0.272 0.384
+#> Direct                    0.076     0.041   1.845   0.065 -0.005 0.157
+#> Total                     0.404     0.032  12.756  <0.001  0.340 0.466
 #> 
 #> Type of mediation (significant: p < 0.05):
-#>   Baron & Kenny:      partial mediation
-#>   Zhao, Lynch & Chen: complementary mediation (partial mediation)
-#>                       (based on Monte-Carlo test)
+#>   Baron & Kenny (Iacobucci et al., 2007): complete mediation
+#>   Zhao, Lynch & Chen: indirect-only (full) mediation
+#>     (indirect effect significant if the 95% CI of Monte-Carlo excludes 0)
 #> 
 #> Effect sizes:
-#>   RIT = 0.397
-#>   RID = 0.659
-#>   Upsilon = 0.061
-#>   Upsilon (unadj.) = 0.063
+#>   RIT = 0.811
+#>   RID = 4.289
+#>       (not interpreted: direct effect 0.076 is not significant, p = 0.065)
+#>   Upsilon = 0.106
+#>   Upsilon (unadj.) = 0.107
 ```
 
-The estimates can also be extracted with the usual functions,
-e.g. [`coef()`](https://rdrr.io/r/stats/coef.html) for the indirect,
-direct and total effects and
-[`confint()`](https://rdrr.io/r/stats/confint.html) for their intervals
-(see [this
-article](https://ihrke.github.io/rmedsem/articles/working_with_results.html)
-for more ways of working with the results, including effect sizes and
-plots):
+The standardized indirect effect through self-esteem is 0.327, 95% CI
+\[0.272, 0.384\]. The direct effect is small and not significant (0.076,
+95% CI \[-0.005, 0.157\]), so the ratio of the two (RID) is not
+interpreted. The indirect effect makes up about 81% of the total effect
+(RIT). As in any mediation analysis of survey data, the direction of the
+effects is an assumption of the model.
+
+`print(out)` shows the tests step by step, and `plot(out)` the estimates
+with their intervals:
+
+![Coefficient plot of the indirect, direct and total effects with 95%
+intervals](reference/figures/README-example-plot-1.png)
+
+### Other estimation packages
+
+Fit the same model with one of the other packages; the usage of
+[`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md)
+stays the same:
 
 ``` r
 
-coef(out)
-#>  indirect    direct     total 
-#> 0.2506159 0.3801172 0.6309719
-confint(out)
-#>              2.5 %    97.5 %
-#> indirect 0.1602372 0.3433785
-#> direct   0.2531357 0.5070988
-#> total    0.5588379 0.7028962
+fit_csem   <- cSEM::csem(mchoice, model)                       # PLS-SEM
+fit_plssem <- plssem::pls(model, mchoice, bootstrap = TRUE)    # PLS-SEM
+fit_modsem <- modsem::modsem(model, mchoice, method = "lms")   # SEM with latent interactions
+
+library(blavaan)
+fit_blavaan <- bsem(model, data = mchoice)                     # Bayesian SEM
+
+rmedsem(fit_csem, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 ```
 
-We can switch to an alternative method by Zhao, Lynch & Chen (2010)
-using the `approach="zlc"` option (here we also switched to standardized
-coefficients using `standardized=T`):
+## Where to go next
 
-``` r
-
-rmedsem(mod, indep="math", med="read", dep="science",
-        standardized=T, approach = "zlc")
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
-#> Mediation effect: 'math' -> 'read' -> 'science'
-#> 
-#>                          Sobel          Delta    Monte-Carlo
-#> Indirect effect          0.251          0.251          0.251
-#> Std. Err.                0.046          0.046          0.047
-#> z-value                  5.501          5.446          5.351
-#> p-value               3.79e-08       5.15e-08       8.76e-08
-#> CI              [0.161, 0.340] [0.160, 0.341] [0.161, 0.345]
-#> 
-#> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As the Monte-Carlo test above is significant, STEP 1 is
-#>             significant and their coefficients point in same direction,
-#>             there is complementary mediation (partial mediation).
-#> 
-#> Effect sizes
-#>    RIT = (Indirect effect / Total effect)
-#>          (0.251/0.631) = 0.397
-#>          Meaning that about 40% of the effect of 'math'
-#>          on 'science' is mediated by 'read'
-#>    RID = (Indirect effect / Direct effect)
-#>          (0.251/0.380) = 0.659
-#>          That is, the mediated effect is about 0.7 times as
-#>          large as the direct effect of 'math' on 'science'
-#>    Upsilon (v) = Variance in Y explained indirectly by X through M
-#>          v(unadj) = 0.063, v(adj) = 0.061
-```
-
-We can also apply
-[`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md) to
-more complex SEM’s that contain both latent and observed variables:
-
-``` r
-
-model03 <- "
-   Attractive =~ face + sexy
-   Appearance =~ body + appear + attract
-   Muscle =~ muscle + strength + endur
-   Weight =~ lweight + calories + cweight
-   Appearance ~ Attractive + age
-   Muscle ~ Appearance + Attractive + age
-   Weight ~ Appearance + Attractive + age
-"
-mod <- sem(model03, data=rmedsem::workout)
-```
-
-![](reference/figures/README-unnamed-chunk-11-1.png) Here, we have
-latent variables `Appearance`, `Attractiveness`, `Muscle` and `Weight`
-that measure the motivation of people going to a gym to workout.
-
-This model features several complex mediation pathways. We can use
-[`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md) to
-investigate those one by one. We start by considering the pathway
-`Attractive` -\> `Appearance` -\> `Muscle` (the more attractive the
-person perceives her/himself, the more this will indirectly influence
-her/him to want to work out more to build up muscles):
-
-``` r
-
-rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle",
-        approach = c("bk","zlc"))
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
-#> Mediation effect: 'Attractive' -> 'Appearance' -> 'Muscle'
-#> 
-#>                          Sobel           Delta    Monte-Carlo
-#> Indirect effect          0.065           0.065          0.065
-#> Std. Err.                0.033           0.033          0.034
-#> z-value                  1.975           1.954          1.919
-#> p-value                 0.0483          0.0507         0.0550
-#> CI              [0.000, 0.130] [-0.000, 0.131] [0.005, 0.138]
-#> 
-#> Baron and Kenny approach to testing mediation
-#>    STEP 1 - 'Attractive' -> 'Appearance' (X -> M) with B=0.158 and p=0.033
-#>    STEP 2 - 'Appearance' -> 'Muscle' (M -> Y) with B=0.414 and p<0.001
-#>    STEP 3 - 'Attractive' -> 'Muscle' (X -> Y) with B=-0.014 and p=0.850
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
-#> 
-#> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'Attractive' -> 'Muscle' (X -> Y) with B=-0.014 and p=0.850
-#>             As the Monte-Carlo test above is not significant and STEP 1 is
-#>             not significant there is no effect nonmediation (no mediation).
-#> 
-#> Effect sizes
-#>    WARNING: Total effect is smaller than indirect effect!
-#>             Effect sizes should not be interpreted.
-#>    RIT = (Indirect effect / Total effect)
-#>          RIT is not reported: total effect 0.052 is too small (< 0.2)
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.014 is not significant (p = 0.850)
-#>    Upsilon (v) = Variance in Y explained indirectly by X through M
-#>          v(unadj) = 0.004, v(adj) = 0.003
-```
-
-Similarly, we could investigate the pathway `Attractive` -\>
-`Appearance` -\> `Weight` (the more attractive the person perceives
-her/himself, the more this will indirectly influence her/him to want to
-work out more to lose weight):
-
-``` r
-
-rmedsem(mod, indep="Attractive", med="Appearance", dep="Weight",
-        approach = "zlc")
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
-#> Mediation effect: 'Attractive' -> 'Appearance' -> 'Weight'
-#> 
-#>                          Sobel          Delta    Monte-Carlo
-#> Indirect effect          0.098          0.098          0.098
-#> Std. Err.                0.047          0.048          0.049
-#> z-value                  2.081          2.027          2.014
-#> p-value                 0.0374         0.0427         0.0440
-#> CI              [0.006, 0.190] [0.003, 0.193] [0.007, 0.197]
-#> 
-#> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'Attractive' -> 'Weight' (X -> Y) with B=-0.125 and p=0.073
-#>             As the Monte-Carlo test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
-#> 
-#> Effect sizes
-#>    WARNING: Total effect is smaller than indirect effect!
-#>             Effect sizes should not be interpreted.
-#>    RIT = (Indirect effect / Total effect)
-#>          RIT is not reported: total effect 0.027 is too small (< 0.2)
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.125 is not significant (p = 0.073)
-#>    Upsilon (v) = Variance in Y explained indirectly by X through M
-#>          v(unadj) = 0.010, v(adj) = 0.007
-```
-
-Note that these models involve latent variables. It is also possible to
-use a combination of latent and observed variables and to use [different
-packages/estimation
-techniques](https://ihrke.github.io/rmedsem/articles/estimation_methods.html)
-to fit the models.
+- [Get started](https://ihrke.github.io/rmedsem/articles/rmedsem.html)
+- [Estimation
+  methods](https://ihrke.github.io/rmedsem/articles/estimation_methods.html):
+  examples for each estimation package
+- [Moderated
+  mediation](https://ihrke.github.io/rmedsem/articles/moderated_mediation.html):
+  models with interactions
+- [Working with the
+  results](https://ihrke.github.io/rmedsem/articles/working_with_results.html):
+  tables, effect sizes and plots
+- [Technical
+  details](https://ihrke.github.io/rmedsem/articles/technical_details.html):
+  assumptions, tests and decision rules
+- [Extending
+  rmedsem](https://ihrke.github.io/rmedsem/articles/extending.html): add
+  a test or an estimation package
 
 # Package index
 
-## Mediation analysis
+## Analysis: mediation analysis of a fitted model
 
 - [`rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem.md) :
   Mediation Analysis for Structural Equation Models
 
-## Working with the results
+## Analysis: working with the results
 
 - [`summary(`*`<rmedsem>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
   [`print(`*`<summary.rmedsem>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
@@ -356,8 +151,6 @@ to fit the models.
   [`nobs(`*`<rmedsem>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
   [`as.data.frame(`*`<rmedsem>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
   [`print(`*`<rmedsem>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
-  [`print(`*`<rmedsem_blavaan>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
-  [`print(`*`<rmedsem_modsem>`*`)`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
   : Methods for rmedsem Objects
 - [`RIT()`](https://ihrke.github.io/rmedsem/reference/effect-sizes.md)
   [`RID()`](https://ihrke.github.io/rmedsem/reference/effect-sizes.md)
@@ -367,6 +160,29 @@ to fit the models.
   [`plot_effect()`](https://ihrke.github.io/rmedsem/reference/plot.rmedsem.md)
   [`plot_coef()`](https://ihrke.github.io/rmedsem/reference/plot.rmedsem.md)
   : Plot rmedsem Results
+
+## Extending rmedsem
+
+For developers: backends for further estimation packages and further
+tests of the effects. These functions are not needed to run an analysis.
+
+- [`med_structure()`](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md)
+  [`med_estimates()`](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md)
+  [`med_draws()`](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md)
+  [`med_check()`](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md)
+  [`med_prepare()`](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md)
+  [`med_nobs()`](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md)
+  : Backends: Extractor Functions for Fitted Models
+- [`med_test_sobel()`](https://ihrke.github.io/rmedsem/reference/rmedsem-inference.md)
+  [`med_test_delta()`](https://ihrke.github.io/rmedsem/reference/rmedsem-inference.md)
+  [`med_test_montecarlo()`](https://ihrke.github.io/rmedsem/reference/rmedsem-inference.md)
+  [`med_test_bootstrap()`](https://ihrke.github.io/rmedsem/reference/rmedsem-inference.md)
+  [`med_test_posterior()`](https://ihrke.github.io/rmedsem/reference/rmedsem-inference.md)
+  : Tests of Effects in Mediation Models
+- [`med_effect()`](https://ihrke.github.io/rmedsem/reference/med_effect.md)
+  [`med_effects()`](https://ihrke.github.io/rmedsem/reference/med_effect.md)
+  [`effect_gradient()`](https://ihrke.github.io/rmedsem/reference/med_effect.md)
+  : Effects of a Mediation Model
 
 ## Datasets
 
@@ -379,13 +195,20 @@ to fit the models.
 
 # Articles
 
-### All vignettes
+### Using rmedsem
 
+- [Get started with
+  rmedsem](https://ihrke.github.io/rmedsem/articles/rmedsem.md):
+- [Technical
+  details](https://ihrke.github.io/rmedsem/articles/technical_details.md):
 - [Examples using the supported estimation
   methods](https://ihrke.github.io/rmedsem/articles/estimation_methods.md):
-- [Technical details of the
-  estimation](https://ihrke.github.io/rmedsem/articles/mediation_technical.md):
 - [Moderated mediation and mediated moderation using
   rmedsem](https://ihrke.github.io/rmedsem/articles/moderated_mediation.md):
 - [Working with the
   results](https://ihrke.github.io/rmedsem/articles/working_with_results.md):
+
+### Extending rmedsem
+
+- [Adding a backend and an inference
+  method](https://ihrke.github.io/rmedsem/articles/extending.md):

@@ -2,12 +2,9 @@
 
 Tests the indirect effect of an independent variable X on a dependent
 variable Y through a mediator M in a fitted structural equation model
-(SEM), and determines the type of mediation using the Baron and Kenny
-(1986) and/or Zhao, Lynch & Chen (2010) approaches. Models estimated
-with lavaan (covariance-based SEM), cSEM and plssem (PLS-SEM), blavaan
-(Bayesian SEM) and modsem (models with latent interactions) are
-supported. The model must contain the regression paths X -\> M, M -\> Y
-and X -\> Y.
+(SEM), and determines the type of mediation with the approaches of Baron
+and Kenny (1986), as adapted for SEM by Iacobucci et al. (2007), and of
+Zhao, Lynch & Chen (2010).
 
 ## Usage
 
@@ -20,83 +17,14 @@ rmedsem(
   approach = c("bk", "zlc"),
   p.threshold = 0.05,
   effect.size = c("RIT", "RID", "upsilon"),
-  ...
-)
-
-# Default S3 method
-rmedsem(mod, indep, med, dep, ...)
-
-# S3 method for class 'blavaan'
-rmedsem(
-  mod,
-  indep,
-  med,
-  dep,
-  approach = c("bk", "zlc"),
-  p.threshold = 0.05,
-  effect.size = c("RIT", "RID", "upsilon"),
-  ci.two.tailed = 0.95,
-  hdi = FALSE,
-  ...
-)
-
-# S3 method for class 'cSEMResults'
-rmedsem(
-  mod,
-  indep,
-  med,
-  dep,
-  approach = c("bk", "zlc"),
-  p.threshold = 0.05,
-  effect.size = c("RIT", "RID", "upsilon"),
-  nbootstrap = 1000,
-  ci.two.tailed = 0.95,
-  seed = NULL,
-  ...
-)
-
-# S3 method for class 'lavaan'
-rmedsem(
-  mod,
-  indep,
-  med,
-  dep,
-  approach = c("bk", "zlc"),
-  p.threshold = 0.05,
-  effect.size = c("RIT", "RID", "upsilon"),
-  standardized = TRUE,
+  standardized = NULL,
   mcreps = 5000,
   ci.two.tailed = 0.95,
-  ...
-)
-
-# S3 method for class 'modsem'
-rmedsem(
-  mod,
-  indep,
-  med,
-  dep,
-  approach = c("bk", "zlc"),
-  p.threshold = 0.05,
-  effect.size = c("RIT", "RID", "upsilon"),
   moderator = NULL,
-  standardized = TRUE,
-  mcreps = 5000,
-  ci.two.tailed = 0.95,
-  ...
-)
-
-# S3 method for class 'PlsModel'
-rmedsem(
-  mod,
-  indep,
-  med,
-  dep,
-  approach = c("bk", "zlc"),
-  p.threshold = 0.05,
-  effect.size = c("RIT", "RID", "upsilon"),
-  mcreps = 5000,
-  ci.two.tailed = 0.95,
+  inference = NULL,
+  primary = NULL,
+  hdi = FALSE,
+  seed = NULL,
   ...
 )
 ```
@@ -105,250 +33,262 @@ rmedsem(
 
 - mod:
 
-  a fitted SEM: an object of class `lavaan`, `cSEMResults`, `blavaan`,
-  `modsem` or `PlsModel` (plssem). `blavaan` models containing latent
-  variables must be fitted with `save.lvs = TRUE`; `PlsModel` objects
-  must be fitted with `bootstrap = TRUE`.
+  a fitted SEM of class `lavaan`, `cSEMResults`, `blavaan`, `modsem` or
+  `PlsModel` (plssem), see section 'Supported models'
 
-- indep:
+- indep, med, dep:
 
-  a string, the name of the independent variable (X). For `modsem` and
-  `PlsModel` models, this can be an interaction term such as `"W:X"`.
-
-- med:
-
-  a string, the name of the mediator (M)
-
-- dep:
-
-  a string, the name of the dependent variable (Y)
+  strings, the names of the independent variable (X), the mediator (M)
+  and the dependent variable (Y). `indep` can be an interaction term
+  such as `"W:X"` (mediated moderation).
 
 - approach:
 
   approach(es) to determine the type of mediation: `"bk"` (Baron and
-  Kenny), `"zlc"` (Zhao, Lynch & Chen), or both (default). Ignored for
-  `blavaan` models.
+  Kenny, as adapted by Iacobucci et al.), `"zlc"` (Zhao, Lynch & Chen),
+  or both (default; only `"zlc"` if `inference` does not contain the
+  Sobel test). Ignored for Bayesian models.
 
 - p.threshold:
 
-  a number between 0 and 1, the p-value threshold for significance
-  (default 0.05). A p-value equal to the threshold counts as not
-  significant.
+  the significance threshold (default 0.05). A path is significant if
+  its p-value is smaller, the indirect effect if its interval at level
+  `1 - p.threshold` excludes zero.
 
 - effect.size:
 
-  character vector with the effect sizes to compute; one or more of
-  `"RIT"` (ratio of indirect to total effect), `"RID"` (ratio of
-  indirect to direct effect) and `"upsilon"` (Lachowicz et al., 2018);
-  see
-  [effect-sizes](https://ihrke.github.io/rmedsem/reference/effect-sizes.md).
-
-- ...:
-
-  additional arguments passed to methods (currently unused)
-
-- ci.two.tailed:
-
-  a number between 0 and 1, the level of all confidence (or, for
-  `blavaan`, credible) intervals (default 0.95)
-
-- hdi:
-
-  (`blavaan`) a logical. If `FALSE` (default), equal-tailed credible
-  intervals are computed; if `TRUE`, highest density intervals (requires
-  the HDInterval package). Applies to the indirect, direct and total
-  effects and to Upsilon.
-
-- nbootstrap:
-
-  (`cSEM`) the number of bootstrap samples (default 1000)
-
-- seed:
-
-  (`cSEM`) `NULL` (default) or a non-negative integer, the seed for the
-  bootstrap. If `NULL`, the seed is drawn from R's random number
-  generator, so that results can be reproduced with
-  [`set.seed()`](https://rdrr.io/r/base/Random.html).
+  the effect sizes to compute, one or more of `"RIT"`, `"RID"` and
+  `"upsilon"`, see
+  [effect-sizes](https://ihrke.github.io/rmedsem/reference/effect-sizes.md)
 
 - standardized:
 
-  (`lavaan`, `modsem`) a logical, whether to use standardized
-  coefficients (default `TRUE`). `cSEM` and `blavaan` results are always
-  standardized.
+  a logical, whether to use standardized coefficients. The default
+  (`NULL`) is `TRUE` without and `FALSE` with a `moderator`. `cSEM`,
+  `plssem` and `blavaan` results are always standardized.
 
 - mcreps:
 
-  (`lavaan`, `modsem`, `PlsModel`) the number of Monte-Carlo samples, a
-  positive integer (default 5000). For `PlsModel` objects, only used for
-  MC-PLS models with delta-method standard errors (see section
-  'Backends').
+  the number of Monte-Carlo samples (default 5000)
+
+- ci.two.tailed:
+
+  the level of all confidence (or credible) intervals (default 0.95)
 
 - moderator:
 
-  (`modsem`) `NULL` (default) or a string, the name of the moderator W
-  for moderated mediation. The model must contain an interaction of the
-  moderator with `indep` and/or `med`.
+  `NULL` (default) or a string, the name of the moderator W, see section
+  'Moderated mediation'
+
+- inference:
+
+  `NULL` (default) or the methods to test the indirect effect: a
+  character vector with one or more of `"sobel"`, `"delta"`, `"montc"`,
+  `"boot"` and `"bayes"`, or a list that can also contain named
+  user-defined test functions, see
+  [rmedsem-inference](https://ihrke.github.io/rmedsem/reference/rmedsem-inference.md).
+  The default depends on the model, see section 'Supported models'.
+
+- primary:
+
+  `NULL` (default) or the name of the method in `inference` that is used
+  for the Zhao, Lynch & Chen approach, the effect sizes, and the total
+  and moderation effects (these are tested with the delta method if it
+  is `"sobel"`). The default is the last user-defined method, otherwise
+  the first of `"bayes"`, `"boot"`, `"montc"`, `"delta"` and `"sobel"`.
+
+- hdi:
+
+  a logical, whether to use highest density instead of equal-tailed
+  credible intervals for Bayesian models (requires HDInterval)
+
+- seed:
+
+  `NULL` (default) or an integer, the seed for the simulations done by
+  `rmedsem()` (Monte-Carlo samples, bootstrap of `cSEM` models). The
+  bootstrap or posterior samples of other packages are drawn when the
+  model is fitted and need a seed there.
+
+- ...:
+
+  further arguments passed to the extractor functions, e.g. `nbootstrap`
+  for `cSEMResults` (see
+  [rmedsem-backends](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md))
 
 ## Value
 
-an object of class `c("rmedsem_<pkg>", "rmedsem")`, where `<pkg>`
-identifies the backend (`lavaan`, `cSEM`, `blavaan`, `modsem` or
-`plssem`). See
-[rmedsem-methods](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
-for functions to print, summarize and extract results,
+An object of class `rmedsem`. Use the functions in
+[rmedsem-methods](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md),
 [effect-sizes](https://ihrke.github.io/rmedsem/reference/effect-sizes.md)
-for effect sizes and
-[`plot.rmedsem()`](https://ihrke.github.io/rmedsem/reference/plot.rmedsem.md)
-for plots. The structure of the object is described in section 'Adding a
-backend'.
-
-## Backends
-
-- `lavaan`:
-
-  The indirect effect is tested with the Sobel, Delta and Monte-Carlo
-  methods. The Zhao, Lynch & Chen approach is based on the Monte-Carlo
-  test.
-
-- `cSEMResults`:
-
-  The model is re-estimated with `nbootstrap` bootstrap samples. The
-  indirect effect is tested with the Sobel, Delta and bootstrap methods,
-  and the Zhao, Lynch & Chen approach is based on the bootstrap test.
-  Only single-group, first-order models are supported.
-
-- `blavaan`:
-
-  Estimates are based on the (standardized) posterior samples. The
-  output reports posterior means, standard deviations, posterior
-  probabilities of a positive and negative indirect effect, evidence
-  ratios and credible intervals; the Baron and Kenny and Zhao, Lynch &
-  Chen approaches are not applied.
-
-- `modsem`:
-
-  As for `lavaan`. In addition, moderated mediation (via `moderator`)
-  and mediated moderation (an interaction term as `indep`) are
-  supported.
-
-- `PlsModel`:
-
-  Models estimated with
-  [`plssem::pls()`](https://kss2k.github.io/plssem/reference/pls.html)
-  (PLS-SEM and consistent PLSc-SEM, including models with interaction
-  terms and ordinal indicators). The model must be estimated with
-  `bootstrap = TRUE`; the number of bootstrap samples is set in
-  [`plssem::pls()`](https://kss2k.github.io/plssem/reference/pls.html)
-  (`boot.R`), and results are reproducible with its `boot.iseed`
-  argument. The indirect effect is tested with the Sobel, Delta and
-  bootstrap methods, where the bootstrap test uses the bootstrap samples
-  of plssem. The Zhao, Lynch & Chen approach is based on the bootstrap
-  test. Mediated moderation (an interaction term as `indep`) is
-  supported. For MC-PLS models (e.g., interaction models with ordinal
-  indicators) estimated with delta-method standard errors (the default
-  `mc.delta.se = TRUE` in
-  [`plssem::pls()`](https://kss2k.github.io/plssem/reference/pls.html)),
-  the bootstrap samples of plssem do not refer to the Monte-Carlo
-  corrected estimates; a Monte-Carlo test based on the estimates and
-  their variance-covariance matrix (`mcreps` samples) is used instead of
-  the bootstrap test, also for the Zhao, Lynch & Chen approach. For
-  ordinal indicators, all effects refer to the standardized latent
-  variables.
-
-Multi-group and multilevel models are not supported.
-
-## Adding a backend
-
-Support for further model classes is added by writing a method
-`rmedsem.<class>()` that returns a list of class
-`c("rmedsem_<pkg>", "rmedsem")`. For the default
-[`print.rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md),
-[`plot.rmedsem()`](https://ihrke.github.io/rmedsem/reference/plot.rmedsem.md)
 and
-[`as.data.frame.rmedsem()`](https://ihrke.github.io/rmedsem/reference/rmedsem-methods.md)
-methods to work, the list must contain the following elements:
+[`plot.rmedsem()`](https://ihrke.github.io/rmedsem/reference/plot.rmedsem.md)
+to print, summarize, extract and plot the results. The object is a list
+with elements
 
-- `package`:
+- `package`, `nobs`, `standardized`, `vars`:
 
-  name of the estimating package (character).
+  the estimating package, the number of observations, whether the
+  coefficients are standardized, and the names `indep`, `med` and `dep`.
 
-- `standardized`:
+- `ci.level`, `ci.type`:
 
-  whether the coefficients are standardized (logical).
-
-- `vars`:
-
-  list with elements `indep`, `med` and `dep`.
+  level and type (`"CI"` or `"HDI"`) of the intervals.
 
 - `est.methods`:
 
-  character vector naming the estimation methods for the indirect
-  effect, e.g. `c("sobel", "delta", "montc")`.
+  names of the methods used to test the indirect effect. The result of
+  each method is an element with this name: a numeric vector with
+  elements `coef`, `se`, `zval`, `pval`, `lower` and `upper` (and
+  `pvpos`, `pvneg`, `ERpos` and `ERneg` for `"bayes"`).
 
-- one element per entry in `est.methods`:
+- `zlc.method`, `effect.method`:
 
-  a named numeric vector with elements `coef`, `se`, `zval`, `pval`,
-  `lower` and `upper`. The Baron and Kenny approach requires the element
-  `sobel`.
+  the primary method, and the method used for the total and moderation
+  effects.
 
-- `zlc.method`:
+- `intervals`, `significant`:
 
-  (optional) the entry of `est.methods` whose p-value is used for the
-  Zhao, Lynch & Chen approach; defaults to the last entry of
-  `est.methods`.
+  for each method, the type of its interval, and whether the indirect
+  effect is significant (`NULL` for Bayesian models).
 
-- `direct.effect`:
+- `direct.effect`, `total.effect`:
 
-  named numeric vector with elements `coef`, `se`, `pval`, `lower` and
-  `upper`.
+  numeric vectors with elements `coef`, `se`, `zval`, `pval`, `lower`
+  and `upper` (for Bayesian models without `zval`, and `total.effect`
+  has `pvpos` and `pvneg` instead of `pval`).
 
-- `total.effect`:
+- `other.routes`:
 
-  named numeric vector with elements `coef`, `se`, `lower` and `upper`.
+  directed paths from X to Y other than X -\> Y and X -\> M -\> Y. If
+  there are any, `total.effect` contains only the mediator M, and RIT is
+  not interpreted. At most 100 are listed.
 
-- `med.approach`:
+- `xm.interaction`:
 
-  character vector, a subset of `c("bk", "zlc")`.
+  names of the interaction terms of X and M on Y. The effects ignore
+  them, and RIT is not interpreted.
 
-- `med.data`:
+- `med.approach`, `med.data`, `classification`:
 
-  list with elements `sig_thresh` (the p-value threshold), `coefs` and
-  `pvals`; the latter two are lists with elements `moi` (X -\> M), `dom`
-  (M -\> Y) and `doi` (X -\> Y).
+  the approaches, the coefficients and p-values of the paths (`moi`: X
+  -\> M, `dom`: M -\> Y, `doi`: X -\> Y) with the threshold
+  `sig_thresh`, and the type of mediation for each approach
+  (`"indeterminate"` if a test is not available).
 
 - `effect.size`:
 
-  list with (a subset of) elements `RIT`, `RID` and `upsilon`, as
-  returned by the built-in backends.
+  list with the effect sizes.
 
-- `nobs`:
+- `moderation`:
 
-  (optional) number of observations, used by
-  [`stats::nobs()`](https://rdrr.io/r/stats/nobs.html).
+  (with a moderator) list with the interaction paths (`coefs`) and the
+  moderation of the indirect (`indirect.effect`, `indirect.slope`) and
+  total effect (`total.effect`).
 
-- `ci.level`:
+- `posterior`, `prior`, `ndraws`:
 
-  (optional) level of the stored intervals, used by
-  [`stats::confint()`](https://rdrr.io/r/stats/confint.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html); defaults to 0.95.
+  whether the model is Bayesian, its priors, and the number of posterior
+  draws.
 
-- `ci.type`:
+- `mcreps`, `nboot`, `nboot.requested`, `nboot.inadmissible`, `seed`:
 
-  (optional) label of the stored intervals, `"CI"` (default) or `"HDI"`.
+  numbers of Monte-Carlo and of usable, requested and inadmissible
+  bootstrap samples, and the seed, if used.
 
-A backend whose output does not fit this scheme can provide its own
-`print.rmedsem_<pkg>()` method, either replacing the default output (as
-for `blavaan`) or extending it via
-[`NextMethod()`](https://rdrr.io/r/base/UseMethod.html) (as for
-`modsem`).
+## Details
+
+The model must contain the regression paths X -\> M (a), M -\> Y (b) and
+X -\> Y (c). The indirect effect is a \* b, the direct effect c and the
+total effect a \* b + c. See
+[`vignette("rmedsem", package = "rmedsem")`](https://ihrke.github.io/rmedsem/articles/rmedsem.md)
+for an introduction and
+[`vignette("technical_details", package = "rmedsem")`](https://ihrke.github.io/rmedsem/articles/technical_details.md)
+for the tests, decision rules and effect sizes.
+
+## Supported models
+
+M and Y must be continuous (observed or latent); X can be continuous or
+binary. For an ordered M or Y in lavaan or blavaan, the paths are
+effects on its latent response variable, and a warning is given.
+Multi-group and multilevel models are not supported. The indirect effect
+is tested with the Sobel and delta methods (not for Bayesian models)
+and, by default, with
+
+- `lavaan`:
+
+  the Monte-Carlo method or, for models fitted with `se = "bootstrap"`,
+  the bootstrap samples of lavaan.
+
+- `modsem`:
+
+  the Monte-Carlo method.
+
+- `cSEMResults`:
+
+  the bootstrap. `rmedsem()` draws `nbootstrap` samples (default 1000);
+  samples that are already in the model are not used. Only first-order
+  models are supported.
+
+- `PlsModel`:
+
+  the bootstrap samples of the model, which must be fitted with
+  `bootstrap = TRUE`. For MC-PLS models with delta-method standard
+  errors (e.g. interaction models with ordinal indicators), the
+  Monte-Carlo method is used, because these samples do not refer to the
+  corrected estimates.
+
+- `blavaan`:
+
+  the standardized posterior draws. The type of mediation is not
+  classified.
+
+Further packages can be added, see
+[rmedsem-backends](https://ihrke.github.io/rmedsem/reference/rmedsem-backends.md).
+
+## Moderated mediation
+
+With a `moderator` W, the model must contain an interaction of W with X
+(X -\> M) and/or with M (M -\> Y). The term can be named `X:W`, `W:X`
+(in cSEM: `X.W`, `W.X`), or `XW` or `WX` (e.g. a product-indicator
+latent variable). A variable `XW` is recognized by its name only, and a
+message says that it is used as the product.
+
+The indirect, direct and total effects are those at W = 0, which is the
+mean of latent and of centered observed moderators. This also holds for
+standardized effects and effect sizes;
+[`lavaan::standardizedSolution()`](https://rdrr.io/pkg/lavaan/man/standardizedSolution.html),
+in contrast, gives the effects of X and M at the mean of W if the model
+has a term `X:W` or `M:W`. For the effects at another value of W,
+subtract this value from W and fit the model again. The moderation
+effects are their changes if W increases from 0 to 1. If only a or only
+b is moderated, the change of the indirect effect is the index of
+moderated mediation (Hayes, 2015); if both are, its slope at W = 0 is
+reported in addition (see
+[med_effect](https://ihrke.github.io/rmedsem/reference/med_effect.md)
+for the formulas).
+
+Standardized moderation effects are changes per standard deviation of W
+only if the interaction is a term `X:W` of the model. A product that is
+a variable of its own is standardized with its own standard deviation,
+and a warning is given. The same applies if `indep` is an interaction
+(mediated moderation).
 
 ## References
+
+Hayes, A. F. (2015). An index and test of linear moderated mediation.
+*Multivariate Behavioral Research*, 50(1), 1–22.
+[doi:10.1080/00273171.2014.962683](https://doi.org/10.1080/00273171.2014.962683)
 
 Baron, R. M., & Kenny, D. A. (1986). The moderator-mediator variable
 distinction in social psychological research: Conceptual, strategic, and
 statistical considerations. *Journal of Personality and Social
 Psychology*, 51(6), 1173–1182.
 [doi:10.1037/0022-3514.51.6.1173](https://doi.org/10.1037/0022-3514.51.6.1173)
+
+Iacobucci, D., Saldanha, N., & Deng, X. (2007). A meditation on
+mediation: Evidence that structural equations models perform better than
+regressions. *Journal of Consumer Psychology*, 17(2), 139–153.
+[doi:10.1016/S1057-7408(07)70020-7](https://doi.org/10.1016/S1057-7408%2807%2970020-7)
 
 Lachowicz, M. J., Preacher, K. J., & Kelley, K. (2018). A novel measure
 of effect size for mediation analysis. *Psychological Methods*, 23(2),
@@ -371,36 +311,41 @@ mod <- lavaan::sem(mod.txt, data = rmedsem::hsbdemo)
 out <- rmedsem(mod, indep = "math", med = "read", dep = "science")
 out
 #> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'lavaan'
+#> Model estimated with package 'lavaan' (N = 200)
 #> Mediation effect: 'math' -> 'read' -> 'science'
 #> 
 #>                          Sobel          Delta    Monte-Carlo
 #> Indirect effect          0.251          0.251          0.251
 #> Std. Err.                0.046          0.046          0.046
-#> z-value                  5.501          5.446          5.453
-#> p-value               3.79e-08       5.15e-08       4.95e-08
-#> CI              [0.161, 0.340] [0.160, 0.341] [0.164, 0.342]
+#> z-value                  5.501          5.446          5.397
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.161, 0.340] [0.160, 0.341] [0.162, 0.341]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
 #>    STEP 1 - 'math' -> 'read' (X -> M) with B=0.662 and p<0.001
 #>    STEP 2 - 'read' -> 'science' (M -> Y) with B=0.378 and p<0.001
 #>    STEP 3 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As STEP 1, STEP 2 and STEP 3 as well as the Sobel's test above
-#>             are significant the mediation is partial.
+#>             As STEP 1, STEP 2, STEP 3 and the Sobel test above are significant,
+#>             the mediation is classified as partial.
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
-#>             As the Monte-Carlo test above is significant, STEP 1 is
-#>             significant and their coefficients point in same direction,
-#>             there is complementary mediation (partial mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
+#>             As the Monte-Carlo test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
 #>          (0.251/0.631) = 0.397
 #>          Meaning that about 40% of the effect of 'math'
 #>          on 'science' is mediated by 'read'
-#>    RID = (Indirect effect / Direct effect)
+#>    RID = (|Indirect effect| / |Direct effect|)
 #>          (0.251/0.380) = 0.659
 #>          That is, the mediated effect is about 0.7 times as
 #>          large as the direct effect of 'math' on 'science'
@@ -412,29 +357,33 @@ out
 rmedsem(mod, indep = "math", med = "read", dep = "science",
         approach = "zlc", standardized = FALSE, mcreps = 5000)
 #> Significance testing of indirect effect (unstandardized)
-#> Model estimated with package 'lavaan'
+#> Model estimated with package 'lavaan' (N = 200)
 #> Mediation effect: 'math' -> 'read' -> 'science'
 #> 
 #>                          Sobel          Delta    Monte-Carlo
 #> Indirect effect          0.265          0.265          0.265
-#> Std. Err.                0.052          0.052          0.053
-#> z-value                  5.073          5.073          5.050
-#> p-value               3.91e-07       3.91e-07       4.41e-07
-#> CI              [0.163, 0.367] [0.163, 0.367] [0.163, 0.373]
+#> Std. Err.                0.052          0.052          0.052
+#> z-value                  5.073          5.073          5.065
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.163, 0.367] [0.163, 0.367] [0.166, 0.372]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'math' -> 'science' (X -> Y) with B=0.402 and p<0.001
-#>             As the Monte-Carlo test above is significant, STEP 1 is
-#>             significant and their coefficients point in same direction,
-#>             there is complementary mediation (partial mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'math' -> 'science' (X -> Y) with B=0.402 and p<0.001
+#>             As the Monte-Carlo test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
 #>          (0.265/0.667) = 0.397
 #>          Meaning that about 40% of the effect of 'math'
 #>          on 'science' is mediated by 'read'
-#>    RID = (Indirect effect / Direct effect)
+#>    RID = (|Indirect effect| / |Direct effect|)
 #>          (0.265/0.402) = 0.659
 #>          That is, the mediated effect is about 0.7 times as
 #>          large as the direct effect of 'math' on 'science'
@@ -442,7 +391,94 @@ rmedsem(mod, indep = "math", med = "read", dep = "science",
 #>          v(unadj) = 0.063, v(adj) = 0.061
 #> 
 
+# only the delta and Monte-Carlo methods
+rmedsem(mod, indep = "math", med = "read", dep = "science",
+        approach = "zlc", inference = c("delta", "montc"))
+#> Significance testing of indirect effect (standardized)
+#> Model estimated with package 'lavaan' (N = 200)
+#> Mediation effect: 'math' -> 'read' -> 'science'
+#> 
+#>                          Delta    Monte-Carlo
+#> Indirect effect          0.251          0.251
+#> Std. Err.                0.046          0.046
+#> z-value                  5.446          5.410
+#> p-value                 <0.001         <0.001
+#> 95% CI          [0.160, 0.341] [0.159, 0.343]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
+#> 
+#> Zhao, Lynch & Chen's approach to testing mediation
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
+#>             As the Monte-Carlo test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
+#> 
+#> Effect sizes
+#>    RIT = (Indirect effect / Total effect)
+#>          (0.251/0.631) = 0.397
+#>          Meaning that about 40% of the effect of 'math'
+#>          on 'science' is mediated by 'read'
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          (0.251/0.380) = 0.659
+#>          That is, the mediated effect is about 0.7 times as
+#>          large as the direct effect of 'math' on 'science'
+#>    Upsilon (v) = Variance in Y explained indirectly by X through M
+#>          v(unadj) = 0.063, v(adj) = 0.061
+#> 
+
 # \donttest{
+## lavaan with bootstrap standard errors
+bmod <- lavaan::sem(mod.txt, data = rmedsem::hsbdemo, se = "bootstrap",
+                    bootstrap = 200, iseed = 1)
+#> Warning: lavaan->lav_model_nvcov_bootstrap():  
+#>    1 bootstrap runs failed or did not converge.
+rmedsem(bmod, indep = "math", med = "read", dep = "science")
+#> Significance testing of indirect effect (standardized)
+#> Model estimated with package 'lavaan' (N = 200)
+#> Mediation effect: 'math' -> 'read' -> 'science'
+#> 
+#>                          Sobel          Delta      Bootstrap
+#> Indirect effect          0.251          0.251          0.251
+#> Std. Err.                0.053          0.050          0.050
+#> z-value                  4.754          5.048          4.987
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.147, 0.354] [0.153, 0.348] [0.156, 0.341]
+#> Samples: bootstrap 199 (of 200 requested)
+#> Note: for Bootstrap, the p-value is a normal approximation and the CI a
+#> percentile interval.
+#> 
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
+#>    STEP 1 - 'math' -> 'read' (X -> M) with B=0.662 and p<0.001
+#>    STEP 2 - 'read' -> 'science' (M -> Y) with B=0.378 and p<0.001
+#>    STEP 3 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
+#>             As STEP 1, STEP 2, STEP 3 and the Sobel test above are significant,
+#>             the mediation is classified as partial.
+#> 
+#> Zhao, Lynch & Chen's approach to testing mediation
+#> Test of the indirect effect: Bootstrap, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'math' -> 'science' (X -> Y) with B=0.380 and p<0.001
+#>             As the Bootstrap test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
+#> 
+#> Effect sizes
+#>    RIT = (Indirect effect / Total effect)
+#>          (0.251/0.631) = 0.397
+#>          Meaning that about 40% of the effect of 'math'
+#>          on 'science' is mediated by 'read'
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          (0.251/0.380) = 0.659
+#>          That is, the mediated effect is about 0.7 times as
+#>          large as the direct effect of 'math' on 'science'
+#>    Upsilon (v) = Variance in Y explained indirectly by X through M
+#>          v(unadj) = 0.063, v(adj) = 0.060
+#> 
+
 ## cSEM
 if (requireNamespace("cSEM", quietly = TRUE)) {
   model <- "
@@ -458,36 +494,44 @@ if (requireNamespace("cSEM", quietly = TRUE)) {
           nbootstrap = 200)
 }
 #> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'cSEM'
+#> Model estimated with package 'cSEM' (N = 1067)
 #> Mediation effect: 'OwnLook' -> 'SelfEst' -> 'MentWell'
 #> 
 #>                          Sobel          Delta      Bootstrap
 #> Indirect effect          0.316          0.316          0.316
-#> Std. Err.                0.032          0.033          0.034
-#> z-value                  9.969          9.475          9.370
-#> p-value                 <2e-16         <2e-16         <2e-16
-#> CI              [0.254, 0.378] [0.250, 0.381] [0.262, 0.391]
+#> Std. Err.                0.031          0.032          0.032
+#> z-value                 10.293          9.968          9.882
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.256, 0.376] [0.254, 0.378] [0.261, 0.379]
+#> Samples: bootstrap 200
+#> Note: for Bootstrap, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
 #>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.578 and p<0.001
 #>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.546 and p<0.001
-#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.075
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
+#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.049
+#>             As STEP 1, STEP 2, STEP 3 and the Sobel test above are significant,
+#>             the mediation is classified as partial.
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Bootstrap
-#>   STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.075
-#>             As the Bootstrap test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
+#> Test of the indirect effect: Bootstrap, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.049
+#>             As the Bootstrap test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
 #>          (0.316/0.404) = 0.781
 #>          Meaning that about 78% of the effect of 'OwnLook'
 #>          on 'MentWell' is mediated by 'SelfEst'
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.088 is not significant (p = 0.075)
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          (0.316/0.088) = 3.570
+#>          That is, the mediated effect is about 3.6 times as
+#>          large as the direct effect of 'OwnLook' on 'MentWell'
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
 #>          v(unadj) = 0.100, v(adj) = 0.099
 #> 
@@ -503,59 +547,72 @@ if (requireNamespace("modsem", quietly = TRUE)) {
     SelfEst ~ OwnLook + smv + smv:OwnLook
     MentWell ~ OwnLook + SelfEst + smv + smv:OwnLook
   "
-  est <- modsem::modsem(m, data = rmedsem::mchoice, method = "lms")
+  # "dblcent" is fast; "lms" needs no product indicators but is slower
+  est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 
   # mediated moderation
-  rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell")
+  rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell",
+          standardized = FALSE)
 
   # moderated mediation
   rmedsem(est, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
           moderator = "smv")
 }
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'modsem'
+#> Because of the name(s), 'smvOwnLook' is used as the product 'smv:OwnLook'.
+#> Because of the name(s), 'smvOwnLook' is used as the product 'OwnLook:smv'.
+#> Significance testing of indirect effect (unstandardized)
+#> Model estimated with package 'modsem' (N = 1067)
 #> Mediation effect: 'OwnLook' -> 'SelfEst' -> 'MentWell'
+#> Moderator: 'smv' (indirect, direct and total effects at smv = 0)
 #> 
 #>                          Sobel          Delta    Monte-Carlo
-#> Indirect effect          0.253          0.253          0.253
-#> Std. Err.                0.029          0.029          0.029
-#> z-value                  8.847          8.836          8.715
-#> p-value                 <2e-16         <2e-16         <2e-16
-#> CI              [0.197, 0.309] [0.197, 0.309] [0.199, 0.311]
+#> Indirect effect          0.243          0.243          0.243
+#> Std. Err.                0.031          0.031          0.030
+#> z-value                  7.845          7.961          7.985
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.182, 0.304] [0.183, 0.303] [0.186, 0.305]
+#> Samples: Monte-Carlo 5000
+#> Note: for Monte-Carlo, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
-#>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.486 and p<0.001
-#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.521 and p<0.001
-#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.011 and p=0.809
-#>             As STEP 1, STEP 2 and the Sobel's test above are significant
-#>             and STEP 3 is not significant the mediation is complete.
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
+#>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.528 and p<0.001
+#>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.461 and p<0.001
+#>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.012 and p=0.782
+#>             As STEP 1, STEP 2 and the Sobel test above are significant and STEP
+#>             3 is not, the mediation is classified as complete (a nonsignificant
+#>             direct effect does not show that it is zero).
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Monte-Carlo
-#>   STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.011 and p=0.809
-#>             As the Monte-Carlo test above is significant and STEP 1 is not
-#>             significant there is indirect-only mediation (full mediation).
+#> Test of the indirect effect: Monte-Carlo, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.012 and p=0.782
+#>             As the Monte-Carlo test above is significant and STEP 1 is not, the
+#>             mediation is classified as indirect-only (full) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
-#>          (0.253/0.265) = 0.957
-#>          Meaning that about 96% of the effect of 'OwnLook'
+#>          (0.243/0.255) = 0.953
+#>          Meaning that about 95% of the effect of 'OwnLook'
 #>          on 'MentWell' is mediated by 'SelfEst'
-#>    RID = (Indirect effect / Direct effect)
-#>          RID is not reported: direct effect 0.011 is not significant (p = 0.809)
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          RID is not reported: direct effect 0.012 is not significant, p = 0.782
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
-#>          v(unadj) = 0.064, v(adj) = 0.063
+#>          v(unadj) = 0.070, v(adj) = 0.070
 #> 
+#> 
+#> Moderation by 'smv': changes of the effects from smv = 0 to 1
 #> 
 #> Direct moderation effects
-#>    OwnLook -> SelfEst             | smv: B = -0.136, se = 0.029, p = 0.000
-#>    OwnLook -> MentWell            | smv: B = -0.008, se = 0.034, p = 0.813
+#>    OwnLook -> SelfEst             | smv: B = -0.293, se = 0.081, p < 0.001
+#>    OwnLook -> MentWell            | smv: B = -0.004, se = 0.071, p = 0.956
 #> 
-#> Indirect moderation effect
-#>    OwnLook -> SelfEst -> MentWell | smv: B = -0.071, se = 0.017, p = 0.000
+#> Indirect moderation effect, IE(1) - IE(0)
+#>    OwnLook -> SelfEst -> MentWell | smv: B = -0.135, se = 0.040, p < 0.001
 #> 
 #> Total moderation effect
-#>    OwnLook -> MentWell            | smv: B = -0.079, se = 0.036, p = 0.026
+#>    OwnLook -> MentWell            | smv: B = -0.139, se = 0.074, p = 0.062
 #> 
 
 ## plssem (PLS-SEM)
@@ -573,36 +630,41 @@ if (requireNamespace("plssem", quietly = TRUE)) {
   rmedsem(fit, indep = "OwnLook", med = "SelfEst", dep = "MentWell")
 }
 #> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'plssem'
+#> Model estimated with package 'plssem' (N = 1067)
 #> Mediation effect: 'OwnLook' -> 'SelfEst' -> 'MentWell'
 #> 
 #>                          Sobel          Delta      Bootstrap
 #> Indirect effect          0.316          0.316          0.316
 #> Std. Err.                0.031          0.032          0.032
 #> z-value                 10.152          9.915          9.828
-#> p-value                 <2e-16         <2e-16         <2e-16
-#> CI              [0.255, 0.377] [0.253, 0.378] [0.261, 0.388]
+#> p-value                 <0.001         <0.001         <0.001
+#> 95% CI          [0.255, 0.377] [0.253, 0.378] [0.261, 0.388]
+#> Samples: bootstrap 200
+#> Note: for Bootstrap, the p-value is a normal approximation and the CI a
+#> percentile interval.
 #> 
-#> Baron and Kenny approach to testing mediation
+#> Baron and Kenny approach, as adapted for SEM by Iacobucci et al. (2007)
+#> (significant: p < 0.05)
 #>    STEP 1 - 'OwnLook' -> 'SelfEst' (X -> M) with B=0.578 and p<0.001
 #>    STEP 2 - 'SelfEst' -> 'MentWell' (M -> Y) with B=0.546 and p<0.001
 #>    STEP 3 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.031
-#>             As STEP 1, STEP 2 and STEP 3 as well as the Sobel's test above
-#>             are significant the mediation is partial.
+#>             As STEP 1, STEP 2, STEP 3 and the Sobel test above are significant,
+#>             the mediation is classified as partial.
 #> 
 #> Zhao, Lynch & Chen's approach to testing mediation
-#> Based on p-value estimated using Bootstrap
-#>   STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.031
-#>             As the Bootstrap test above is significant, STEP 1 is
-#>             significant and their coefficients point in same direction,
-#>             there is complementary mediation (partial mediation).
+#> Test of the indirect effect: Bootstrap, significant if its 95% CI excludes 0;
+#> direct effect significant if p < 0.05
+#>    STEP 1 - 'OwnLook' -> 'MentWell' (X -> Y) with B=0.088 and p=0.031
+#>             As the Bootstrap test above and STEP 1 are significant and the
+#>             indirect and direct effects point in the same direction, the
+#>             mediation is classified as complementary (partial) mediation.
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
 #>          (0.316/0.404) = 0.781
 #>          Meaning that about 78% of the effect of 'OwnLook'
 #>          on 'MentWell' is mediated by 'SelfEst'
-#>    RID = (Indirect effect / Direct effect)
+#>    RID = (|Indirect effect| / |Direct effect|)
 #>          (0.316/0.088) = 3.570
 #>          That is, the mediated effect is about 3.6 times as
 #>          large as the direct effect of 'OwnLook' on 'MentWell'
@@ -630,33 +692,36 @@ if (requireNamespace("blavaan", quietly = TRUE)) {
 #> On multicore systems, we suggest use of future::plan("multicore") or
 #>   future::plan("multisession") for faster post-MCMC computations.
 #> Computing post-estimation metrics (including lvs if requested)...
-#> Significance testing of indirect effect (standardized)
-#> Model estimated with package 'blavaan'
+#> Warning: The blavaan model has a single chain; convergence cannot be checked with R-hat. Use several chains (n.chains).
+#> Warning: The blavaan model has a single chain; convergence cannot be checked with R-hat. Use several chains (n.chains).
+#> Posterior summary of indirect effect (standardized)
+#> Model estimated with package 'blavaan' (N = 200)
 #> Mediation effect: 'math' -> 'read' -> 'science'
 #> 
-#> Prior (regression coefs): normal(0,10)
+#> Prior of the paths: normal(0,10)
 #>                          Bayes
-#> Indirect effect          0.246
+#> Indirect effect          0.248
 #> Posterior SD             0.044
 #> P(>0)                    1.000
 #> P(<0)                    0.000
 #> ER+                          ∞
 #> ER-                          0
-#> HDI             [0.172, 0.338]
+#> 95% HDI         [0.168, 0.332]
+#> Samples: posterior 500
 #> 
 #> Effect sizes
 #>    RIT = (Indirect effect / Total effect)
-#>          (0.246/0.629) = 0.391
-#>          Meaning that about 39% of the effect of 'math'
+#>          (0.248/0.627) = 0.396
+#>          Meaning that about 40% of the effect of 'math'
 #>          on 'science' is mediated by 'read'
-#>    RID = (Indirect effect / Direct effect)
-#>          (0.246/0.383) = 0.643
-#>          That is, the mediated effect is about 0.6 times as
+#>    RID = (|Indirect effect| / |Direct effect|)
+#>          (0.248/0.379) = 0.655
+#>          That is, the mediated effect is about 0.7 times as
 #>          large as the direct effect of 'math' on 'science'
 #>    Upsilon (v) = Variance in Y explained indirectly by X through M
-#>          v(unadj) = 0.061, v(adj) = 0.059
-#>          Posterior mean(v) = 0.063, median(v) = 0.061
-#>          95% HDI [0.024, 0.104]
+#>          v(unadj) = 0.062, v(adj) = 0.060
+#>          Posterior mean(v) = 0.064, median(v) = 0.062
+#>          95% HDI [0.023, 0.104]
 #> 
 # }
 ```
