@@ -51,9 +51,15 @@ effects are
 \item{\code{indirect}}{a * b}
 \item{\code{direct}}{c}
 \item{\code{total}}{a * b + c}
-\item{\code{index}}{a * b3 + a3 * b + a3 * b3, the index of moderated
-mediation: the change of the indirect effect if W increases from 0 to
-1}
+\item{\code{index}}{a * b3 + a3 * b + a3 * b3, the change of the
+indirect effect if W increases from 0 to 1: with the conditional
+indirect effect IE(w) = (a + a3 w)(b + b3 w), this is IE(1) - IE(0).
+If only one of the paths a and b is moderated, it is the index of
+moderated mediation (Hayes, 2015), the same for every change of W by
+one unit. If both are moderated, IE(w) is quadratic in w and the
+change depends on the value of W.}
+\item{\code{index.slope}}{a * b3 + a3 * b, the slope of IE(w) at w = 0 (the
+same as \code{index} if only one of a and b is moderated)}
 \item{\code{total.moderation}}{the index plus c3, the corresponding change of
 the total effect}
 }

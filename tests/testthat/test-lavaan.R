@@ -207,8 +207,9 @@ test_that("lavaan: moderated mediation with a product-indicator latent variable"
   "
   mod <- lavaan::sem(model, data = d)
   set.seed(1)
-  out <- rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
-                 moderator = "OwnPers")
+  expect_warning(out <- rmedsem(mod, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
+                                moderator = "OwnPers", standardized = TRUE),
+                 "Standardized moderation effects")
   m <- out$moderation
 
   std <- lavaan::standardizedsolution(mod)
@@ -308,4 +309,59 @@ test_that("fixed paths give a clear error", {
   fit <- lavaan::sem("read ~ math\n science ~ read + 0*math", data = rmedsem::hsbdemo)
   expect_error(rmedsem(fit, "math", "read", "science"),
                "'science ~ math' are fixed in the model")
+})
+
+
+# --- moderated mediation: estimands checked against lavaan ---
+
+both_moderated_fit <- function() {
+  set.seed(1)
+  n <- 800
+  x <- rnorm(n)
+  w <- rnorm(n)
+  m <- 0.5 * x + 0.2 * w + 0.3 * x * w + rnorm(n)
+  y <- 0.4 * m + 0.1 * x + 0.1 * w + 0.25 * m * w + rnorm(n)
+  d <- data.frame(x, w, m, y, xw = x * w, mw = m * w)
+  lavaan::sem("
+    m ~ a*x + w + a3*xw
+    y ~ b*m + c*x + w + b3*mw
+    ie0 := a*b
+    ie1 := (a + a3)*(b + b3)
+    change := ie1 - ie0
+    slope0 := a*b3 + a3*b
+  ", data = d)
+}
+
+test_that("moderation effects are IE(1) - IE(0) and the slope at W = 0", {
+  fit <- both_moderated_fit()
+  out <- rmedsem(fit, "x", "m", "y", moderator = "w", inference = c("sobel", "delta"))
+  expect_false(out$standardized)
+  pe <- lavaan::parameterEstimates(fit)
+  def <- function(l) unlist(pe[pe$lhs == l & pe$op == ":=", c("est", "se")])
+  expect_equal(unname(unlist(out$moderation$indirect.effect[c("coef", "se")])),
+               unname(def("change")), tolerance = 1e-8)
+  expect_equal(unname(unlist(out$moderation$indirect.slope[c("coef", "se")])),
+               unname(def("slope0")), tolerance = 1e-8)
+  expect_equal(out$delta[["coef"]], def("ie0")[["est"]], tolerance = 1e-10)
+  output <- capture.output(print(out))
+  expect_true(any(grepl("IE\\(1\\) - IE\\(0\\)", output)))
+  expect_true(any(grepl("slope at 0", output)))
+})
+
+test_that("with one moderated path there is no separate slope", {
+  set.seed(2)
+  n <- 500
+  x <- rnorm(n)
+  w <- rnorm(n)
+  m <- 0.5 * x + 0.3 * x * w + rnorm(n)
+  y <- 0.4 * m + rnorm(n)
+  fit <- lavaan::sem("m ~ x + w + xw\n y ~ m + x", data = data.frame(x, w, m, y, xw = x * w))
+  out <- rmedsem(fit, "x", "m", "y", moderator = "w", inference = c("sobel", "delta"))
+  expect_null(out$moderation$indirect.slope)
+})
+
+test_that("standardized moderation effects give a warning", {
+  expect_warning(rmedsem(both_moderated_fit(), "x", "m", "y", moderator = "w",
+                         standardized = TRUE),
+                 "Standardized moderation effects")
 })

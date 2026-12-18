@@ -86,7 +86,7 @@ test_that("modsem: print extends default output with moderation block", {
   # arrows point from predictor to outcome
   expect_true(any(grepl("^   OwnLook -> SelfEst +\\| smv", output)))
   expect_false(any(grepl("SelfEst +-> OwnLook", output)))
-  ind <- output[which(output == "Indirect moderation effect") + 1]
+  ind <- output[which(output == "Indirect moderation effect, IE(1) - IE(0)") + 1]
   expect_match(ind, "OwnLook -> SelfEst -> MentWell \\| smv")
   tot <- output[which(output == "Total moderation effect") + 1]
   expect_match(tot, "OwnLook -> MentWell +\\| smv")

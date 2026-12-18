@@ -250,8 +250,9 @@ effect_size_problem <- function(res, which){
     # objects of earlier versions have no standardized total effect
     tot.std <- if (is.null(r$tot_eff_std)) r$tot_eff else r$tot_eff_std
     if (!is.na(tot.std) && abs(tot.std) < 0.2)
-      return(sprintf("%stotal effect %5.3f is too small (< 0.2)",
-                     if (isTRUE(res$standardized)) "" else "standardized ", tot.std))
+      return(sprintf("%s %5.3f is too small (< 0.2)",
+                     if (isTRUE(res$standardized)) "total effect" else "standardized total",
+                     tot.std))
   } else if (which == "RID") {
     if (is.na(es$RID$es))
       return("the direct effect is zero")
@@ -358,12 +359,19 @@ print_moderation <- function(res, ci_moderation=FALSE){
     out
   }
 
+  cat(sprintf("\nModeration by '%s': changes of the effects from %s = 0 to 1\n",
+              moderator, moderator))
   cat("\nDirect moderation effects\n")
   for (i in seq_len(n.direct))
     cat(fmt_mod(labels[i], direct[[i]]))
 
-  cat("\nIndirect moderation effect\n")
+  cat("\nIndirect moderation effect, IE(1) - IE(0)\n")
   cat(fmt_mod(labels[n.direct + 1], indirect))
+  if (!is.null(moderation$indirect.slope)) {
+    cat(sprintf("   (a and b are moderated, the change depends on %s; slope at 0:)\n",
+                moderator))
+    cat(fmt_mod(labels[n.direct + 1], moderation$indirect.slope))
+  }
 
   cat("\nTotal moderation effect\n")
   cat(fmt_mod(labels[n.direct + 2], total))

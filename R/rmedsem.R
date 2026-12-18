@@ -55,8 +55,10 @@ utils::globalVariables(c(
 #'   or more of `"RIT"` (ratio of indirect to total effect), `"RID"` (ratio
 #'   of indirect to direct effect) and `"upsilon"` (Lachowicz et al., 2018);
 #'   see [effect-sizes].
-#' @param standardized a logical, whether to use standardized coefficients
-#'   (default `TRUE`). `cSEM`, `plssem` and `blavaan` results are always
+#' @param standardized a logical, whether to use standardized coefficients.
+#'   The default (`NULL`) is `TRUE` without and `FALSE` with a `moderator`
+#'   (with a warning for `standardized = TRUE` and a moderator, see
+#'   `moderator`). `cSEM`, `plssem` and `blavaan` results are always
 #'   standardized.
 #' @param mcreps the number of Monte-Carlo samples, a positive integer
 #'   (default 5000)
@@ -66,7 +68,19 @@ utils::globalVariables(c(
 #'   for moderated mediation. The model must contain an interaction of the
 #'   moderator with `indep` (X -> M) and/or `med` (M -> Y), named `X:W`,
 #'   `W:X`, `XW` or `WX` (e.g. a product-indicator latent variable in
-#'   \pkg{lavaan}).
+#'   \pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
+#'   the conditional indirect effect is IE(w) = (a + a3 w)(b + b3 w). The
+#'   moderation of the indirect effect is reported as IE(1) - IE(0), the
+#'   change if W increases from 0 to 1; if only a or only b is moderated, this
+#'   is the index of moderated mediation (Hayes, 2015). If both are
+#'   moderated, IE(w) is quadratic in w, and the slope of IE(w) at w = 0
+#'   (a b3 + a3 b) is reported in addition. All effects without the
+#'   moderator (indirect, direct and total) are the effects at W = 0, which
+#'   is the mean of W for latent moderators and for centered observed
+#'   moderators. Standardized moderation effects depend on how the backend
+#'   standardizes the interaction terms (in general, the standard deviation
+#'   of X:W is not SD(X) SD(W)); therefore the default is
+#'   `standardized = FALSE` with a moderator.
 #' @param inference `NULL` (default) or the methods to test the indirect
 #'   effect: a character vector of built-in methods (`"sobel"`, `"delta"`,
 #'   `"montc"`, `"boot"`, `"bayes"`; see [rmedsem-inference]) or a list of
@@ -125,8 +139,11 @@ utils::globalVariables(c(
 #'   \item{`effect.size`}{list with (a subset of) elements `RIT`, `RID` and
 #'     `upsilon`.}
 #'   \item{`moderation`}{(moderated mediation only) list with elements
-#'     `moderator`, `coefs` (the interaction paths), `indirect.effect` (the
-#'     index of moderated mediation) and `total.effect`; see [med_effect].}
+#'     `moderator`, `coefs` (the interaction paths), `indirect.effect`
+#'     (the change of the indirect effect if W increases from 0 to 1,
+#'     IE(1) - IE(0)), `indirect.slope` (only if both a and b are moderated:
+#'     the slope of the indirect effect at W = 0) and `total.effect` (the
+#'     change of the total effect from W = 0 to 1); see [med_effect].}
 #'   \item{`prior`}{(Bayesian models only) the prior of the regression
 #'     coefficients.}
 #'   \item{`nboot`, `mcreps`}{number of bootstrap and Monte-Carlo samples,
@@ -169,6 +186,10 @@ utils::globalVariables(c(
 #' work with all backends whose models contain interaction terms.
 #'
 #' @references
+#' Hayes, A. F. (2015). An index and test of linear moderated mediation.
+#' *Multivariate Behavioral Research*, 50(1), 1--22.
+#' \doi{10.1080/00273171.2014.962683}
+#'
 #' Baron, R. M., & Kenny, D. A. (1986). The moderator-mediator variable
 #' distinction in social psychological research: Conceptual, strategic, and
 #' statistical considerations. *Journal of Personality and Social
@@ -279,15 +300,24 @@ rmedsem <- function(mod, indep, med, dep,
                     approach = c("bk", "zlc"),
                     p.threshold = 0.05,
                     effect.size = c("RIT", "RID", "upsilon"),
-                    standardized = TRUE, mcreps = 5000, ci.two.tailed = 0.95,
+                    standardized = NULL, mcreps = 5000, ci.two.tailed = 0.95,
                     moderator = NULL, inference = NULL, hdi = FALSE, ...){
   validate_rmedsem_args(indep, med, dep, approach, p.threshold, effect.size)
+  if (is.null(standardized))
+    standardized <- is.null(moderator)
   check_flag(standardized, "standardized")
   check_ci_level(ci.two.tailed)
   mcreps <- resolve_mcreps(mcreps)
   check_flag(hdi, "hdi")
   if (!is.null(moderator)) {
     check_string(moderator, "moderator")
+    if (standardized)
+      warning(paste0("Standardized moderation effects depend on how the backend ",
+                     "standardizes the interaction terms (e.g. the standard deviation of ",
+                     "X:W is in general not SD(X) * SD(W)), so they are not the effects of ",
+                     "a change of W by one standard deviation. Unstandardized effects ",
+                     "(standardized = FALSE, the default with a moderator) are recommended."),
+              call.=FALSE)
     if (moderator %in% c(indep, med, dep))
       stop("'moderator' must be different from 'indep', 'med' and 'dep'.", call.=FALSE)
   }
@@ -528,6 +558,7 @@ moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, le
     list(coef=r[["coef"]], se=r[["se"]], pval=r[["pval"]],
          lower=r[["lower"]], upper=r[["upper"]])
   effects <- med_effects()
+  both <- all(est$se[c("a3", "b3")] > 0)
   list(has.moderator=TRUE,
        moderator=moderator,
        coefs=list(moi=path_entry("a3", vars$med, vars$indep),
@@ -536,7 +567,10 @@ moderation_effects <- function(est, test, zlc.method, bayes, vars, moderator, le
        total.effect=c(list(lhs=vars$dep, rhs=vars$indep),
                       effect_entry(test(zlc.method, effects$total.moderation))),
        indirect.effect=c(list(lhs=vars$dep, rhs=vars$indep, med=vars$med),
-                         effect_entry(test(zlc.method, effects$index))))
+                         effect_entry(test(zlc.method, effects$index))),
+       indirect.slope=if (both)
+         c(list(lhs=vars$dep, rhs=vars$indep, med=vars$med),
+           effect_entry(test(zlc.method, effects$index.slope))))
 }
 
 

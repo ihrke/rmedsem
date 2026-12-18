@@ -90,8 +90,11 @@ regression_cases <- list(
                        args = list(indep = "smv:OwnLook", med = "SelfEst",
                                    dep = "MentWell")),
   modsem_modmed = list(fit = "modsem_int", pkg = "modsem",
+                       # standardized as in 1.1.1 (the default is now
+                       # unstandardized with a moderator)
                        args = list(indep = "OwnLook", med = "SelfEst",
-                                   dep = "MentWell", moderator = "smv"))
+                                   dep = "MentWell", moderator = "smv",
+                                   standardized = TRUE))
 )
 
 # run one case with a fixed seed

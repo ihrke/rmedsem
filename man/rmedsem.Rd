@@ -12,7 +12,7 @@ rmedsem(
   approach = c("bk", "zlc"),
   p.threshold = 0.05,
   effect.size = c("RIT", "RID", "upsilon"),
-  standardized = TRUE,
+  standardized = NULL,
   mcreps = 5000,
   ci.two.tailed = 0.95,
   moderator = NULL,
@@ -54,8 +54,10 @@ or more of \code{"RIT"} (ratio of indirect to total effect), \code{"RID"} (ratio
 of indirect to direct effect) and \code{"upsilon"} (Lachowicz et al., 2018);
 see \link{effect-sizes}.}
 
-\item{standardized}{a logical, whether to use standardized coefficients
-(default \code{TRUE}). \code{cSEM}, \code{plssem} and \code{blavaan} results are always
+\item{standardized}{a logical, whether to use standardized coefficients.
+The default (\code{NULL}) is \code{TRUE} without and \code{FALSE} with a \code{moderator}
+(with a warning for \code{standardized = TRUE} and a moderator, see
+\code{moderator}). \code{cSEM}, \code{plssem} and \code{blavaan} results are always
 standardized.}
 
 \item{mcreps}{the number of Monte-Carlo samples, a positive integer
@@ -68,7 +70,19 @@ standardized.}
 for moderated mediation. The model must contain an interaction of the
 moderator with \code{indep} (X -> M) and/or \code{med} (M -> Y), named \code{X:W},
 \code{W:X}, \code{XW} or \code{WX} (e.g. a product-indicator latent variable in
-\pkg{lavaan}).}
+\pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
+the conditional indirect effect is IE(w) = (a + a3 w)(b + b3 w). The
+moderation of the indirect effect is reported as IE(1) - IE(0), the
+change if W increases from 0 to 1; if only a or only b is moderated, this
+is the index of moderated mediation (Hayes, 2015). If both are
+moderated, IE(w) is quadratic in w, and the slope of IE(w) at w = 0
+(a b3 + a3 b) is reported in addition. All effects without the
+moderator (indirect, direct and total) are the effects at W = 0, which
+is the mean of W for latent moderators and for centered observed
+moderators. Standardized moderation effects depend on how the backend
+standardizes the interaction terms (in general, the standard deviation
+of X:W is not SD(X) SD(W)); therefore the default is
+\code{standardized = FALSE} with a moderator.}
 
 \item{inference}{\code{NULL} (default) or the methods to test the indirect
 effect: a character vector of built-in methods (\code{"sobel"}, \code{"delta"},
@@ -131,8 +145,11 @@ mediation according to each approach (\code{NULL} if not requested).}
 \item{\code{effect.size}}{list with (a subset of) elements \code{RIT}, \code{RID} and
 \code{upsilon}.}
 \item{\code{moderation}}{(moderated mediation only) list with elements
-\code{moderator}, \code{coefs} (the interaction paths), \code{indirect.effect} (the
-index of moderated mediation) and \code{total.effect}; see \link{med_effect}.}
+\code{moderator}, \code{coefs} (the interaction paths), \code{indirect.effect}
+(the change of the indirect effect if W increases from 0 to 1,
+IE(1) - IE(0)), \code{indirect.slope} (only if both a and b are moderated:
+the slope of the indirect effect at W = 0) and \code{total.effect} (the
+change of the total effect from W = 0 to 1); see \link{med_effect}.}
 \item{\code{prior}}{(Bayesian models only) the prior of the regression
 coefficients.}
 \item{\code{nboot}, \code{mcreps}}{number of bootstrap and Monte-Carlo samples,
@@ -298,6 +315,10 @@ if (requireNamespace("blavaan", quietly = TRUE)) {
 
 }
 \references{
+Hayes, A. F. (2015). An index and test of linear moderated mediation.
+\emph{Multivariate Behavioral Research}, 50(1), 1--22.
+\doi{10.1080/00273171.2014.962683}
+
 Baron, R. M., & Kenny, D. A. (1986). The moderator-mediator variable
 distinction in social psychological research: Conceptual, strategic, and
 statistical considerations. \emph{Journal of Personality and Social

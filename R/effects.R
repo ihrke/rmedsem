@@ -28,9 +28,15 @@
 #'   \item{`indirect`}{a * b}
 #'   \item{`direct`}{c}
 #'   \item{`total`}{a * b + c}
-#'   \item{`index`}{a * b3 + a3 * b + a3 * b3, the index of moderated
-#'     mediation: the change of the indirect effect if W increases from 0 to
-#'     1}
+#'   \item{`index`}{a * b3 + a3 * b + a3 * b3, the change of the
+#'     indirect effect if W increases from 0 to 1: with the conditional
+#'     indirect effect IE(w) = (a + a3 w)(b + b3 w), this is IE(1) - IE(0).
+#'     If only one of the paths a and b is moderated, it is the index of
+#'     moderated mediation (Hayes, 2015), the same for every change of W by
+#'     one unit. If both are moderated, IE(w) is quadratic in w and the
+#'     change depends on the value of W.}
+#'   \item{`index.slope`}{a * b3 + a3 * b, the slope of IE(w) at w = 0 (the
+#'     same as `index` if only one of a and b is moderated)}
 #'   \item{`total.moderation`}{the index plus c3, the corresponding change of
 #'     the total effect}
 #' }
@@ -80,6 +86,8 @@ med_effects <- function(){
                      \(p) c(a=p$b, b=p$a, c=1)),
     index=med_effect("index", \(p) p$a * p$b3 + p$a3 * p$b + p$a3 * p$b3,
                      \(p) c(a=p$b3, b=p$a3, a3=p$b + p$b3, b3=p$a + p$a3)),
+    index.slope=med_effect("index.slope", \(p) p$a * p$b3 + p$a3 * p$b,
+                           \(p) c(a=p$b3, b=p$a3, a3=p$b, b3=p$a)),
     total.moderation=med_effect("total.moderation",
                                 \(p) p$a * p$b3 + p$a3 * p$b + p$a3 * p$b3 + p$c3,
                                 \(p) c(a=p$b3, b=p$a3, a3=p$b + p$b3,

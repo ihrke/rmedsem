@@ -70,6 +70,15 @@ the comments of the editor of the Journal of Statistical Software.
   for Bayesian models. RID is interpreted for Bayesian models if the
   credible interval of the direct effect excludes zero (before: if the
   posterior probability of the opposite sign was below `p.threshold`).
+* Moderated mediation: the default of `standardized` is now `NULL`, which is
+  `TRUE` without and `FALSE` with a `moderator`; `standardized = TRUE` with a
+  moderator gives a warning, because standardized moderation effects depend
+  on how the interaction terms are standardized. The documentation and
+  printed output state that the moderation of the indirect effect is
+  IE(1) - IE(0), the change if W increases from 0 to 1, and that the other
+  effects are those at W = 0. If both a and b are moderated, the slope of the
+  indirect effect at W = 0 is reported in addition (new element
+  `moderation$indirect.slope` and effect `index.slope` of `med_effects()`).
 * All Monte-Carlo results of one analysis (indirect, total and moderation
   effects) are computed from the same Monte-Carlo draws.
   `med_test_montecarlo()` has a new argument `theta` for draws made
