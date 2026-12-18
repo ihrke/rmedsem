@@ -1,14 +1,3 @@
-#' Indent and merge strings
-#' @param s a string
-#' @param indent an integer how much to indent s
-#' @return indented string
-#' @noRd
-pre_indent_merge <- function(s, indent){
-  indstr <- strrep(" ", indent)
-  sapply(s, \(.x) paste0(indstr,.x,collapse="")) |> paste0(collapse="")
-}
-
-
 #' Human-readable labels for estimation methods
 #'
 #' Unknown methods (e.g., from third-party backends) are labelled by their
@@ -63,10 +52,11 @@ print_samples <- function(res){
     parts <- c(parts, sprintf("Monte-Carlo %d", as.integer(res$mcreps)))
   if (!is.null(res$nboot)) {
     req <- res$nboot.requested
-    parts <- c(parts, if (!is.null(req) && req > res$nboot)
-                        sprintf("bootstrap %d (of %d requested)", as.integer(res$nboot),
-                                as.integer(req))
-                      else sprintf("bootstrap %d", as.integer(res$nboot)))
+    inadm <- res$nboot.inadmissible
+    info <- c(if (!is.null(req) && req > res$nboot) sprintf("of %d requested", as.integer(req)),
+              if (!is.null(inadm) && inadm > 0) sprintf("%d inadmissible", as.integer(inadm)))
+    parts <- c(parts, paste0(sprintf("bootstrap %d", as.integer(res$nboot)),
+                             if (length(info) > 0) sprintf(" (%s)", paste(info, collapse=", "))))
   }
   if (!is.null(res$ndraws))
     parts <- c(parts, sprintf("posterior %d", as.integer(res$ndraws)))

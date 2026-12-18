@@ -255,3 +255,14 @@ test_that("modsem LMS: standardized results do not depend on the equation order"
   expect_equal(out[[1]]$delta[["coef"]], -0.1362 * 0.5215, tolerance = 0.01)
   expect_equal(out[[1]]$direct.effect[["coef"]], -0.0072, tolerance = 0.02)
 })
+
+test_that("modsem: only product-indicator models have the scale of the product", {
+  skip_if_not_installed("modsem")
+  check <- function(fit)
+    check_product_scale(mediation_paths(med_structure(fit), "OwnLook", "SelfEst",
+                                        "MentWell", "smv"))
+  fit <- modsem::modsem(mchoice_interaction, data = rmedsem::mchoice, method = "dblcent")
+  expect_warning(check(fit), "'smvOwnLook' are variables of their own")
+  skip_on_cran()
+  expect_no_warning(check(regression_fit("modsem_int")))
+})

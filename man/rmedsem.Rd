@@ -27,9 +27,7 @@ rmedsem(
 \item{mod}{a fitted SEM: an object of class \code{lavaan}, \code{cSEMResults},
 \code{blavaan}, \code{modsem} or \code{PlsModel} (\pkg{plssem}), or of another class
 with methods for the extractor functions (see \link{rmedsem-backends}).
-\code{blavaan} models containing latent variables must be fitted with
-\code{save.lvs = TRUE}; \code{PlsModel} objects must be fitted with
-\code{bootstrap = TRUE}.}
+\code{PlsModel} objects must be fitted with \code{bootstrap = TRUE}.}
 
 \item{indep}{a string, the name of the independent variable (X). This
 can be an interaction term such as \code{"W:X"} (mediated moderation).}
@@ -87,10 +85,12 @@ moderated, IE(w) is quadratic in w, and the slope of IE(w) at w = 0
 (a b3 + a3 b) is reported in addition. All effects without the
 moderator (indirect, direct and total) are the effects at W = 0, which
 is the mean of W for latent moderators and for centered observed
-moderators. Standardized moderation effects depend on how the backend
-standardizes the interaction terms (in general, the standard deviation
-of X:W is not SD(X) SD(W)); therefore the default is
-\code{standardized = FALSE} with a moderator.}
+moderators. The default is \code{standardized = FALSE} with a moderator.
+Standardized moderation effects are changes per standard deviation of W
+only if the interaction is a term \code{X:W} of the model. A product that is a
+variable of its own (e.g. a column \code{XW} of the data, or the
+product-indicator methods of \pkg{modsem}) is standardized with its own
+standard deviation, and \code{rmedsem()} gives a warning.}
 
 \item{inference}{\code{NULL} (default) or the methods to test the indirect
 effect: a character vector of built-in methods (\code{"sobel"}, \code{"delta"},
@@ -222,7 +222,8 @@ available, their bootstrap or posterior draws are extracted
 \item The indirect effect a * b is tested with each method in \code{inference}
 (see \link{rmedsem-inference}). The primary method (argument \code{primary})
 is used for the Zhao, Lynch & Chen approach and the effect sizes,
-and to test the direct, total and moderation effects.
+and to test the total and moderation effects. The direct effect is
+tested with its standard error from the model.
 \item The type of mediation is classified and the effect sizes are
 computed.
 }
@@ -324,7 +325,7 @@ if (requireNamespace("modsem", quietly = TRUE)) {
     SelfEst ~ OwnLook + smv + smv:OwnLook
     MentWell ~ OwnLook + SelfEst + smv + smv:OwnLook
   "
-  # method = "lms" estimates the interaction without product indicators
+  # "dblcent" is fast; "lms" needs no product indicators but is slower
   est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 
   # mediated moderation

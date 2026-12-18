@@ -24,7 +24,9 @@
 #'     optionally `ordered` (names of ordered categorical variables). It is used to
 #'     check that the mediation paths exist and to resolve the names of
 #'     interaction terms: an interaction of `X` and `W` may be called `X:W`,
-#'     `W:X`, `XW` or `WX`.}
+#'     `W:X`, `XW` or `WX`. Standardized coefficients of terms with `:` must
+#'     be standardized with SD(X) SD(W); for the other names, [rmedsem()]
+#'     warns that the standard deviation of the product is used.}
 #'   \item{`med_estimates(mod, paths, standardized = TRUE, ...)`}{The
 #'     estimates of the regression paths in `paths` (a data frame with
 #'     columns `lhs` and `rhs`). A list with elements
@@ -50,7 +52,9 @@
 #'     with one row per draw and one column per row of `paths`, with
 #'     `attr(, "type")` set to `"bootstrap"` or `"posterior"`, and
 #'     optionally `attr(, "requested")`, the number of requested bootstrap
-#'     samples including failed ones (the rows are the usable samples). The default
+#'     samples including failed ones (the rows are the usable samples), and
+#'     `attr(, "inadmissible")`, the number of rows with inadmissible
+#'     solutions. The default
 #'     method returns `NULL` (no draws), and the indirect effect is then
 #'     tested with the Monte-Carlo method.}
 #'   \item{`med_check(mod, ...)`}{Stops (or warns) for models that are not
@@ -221,13 +225,13 @@ estimates_list <- function(tab, rows, vcov, standardized){
 #' @param draws matrix of draws, one column per path
 #' @param type `"bootstrap"` or `"posterior"`
 #' @param requested the number of requested draws (including failed ones)
-#' @return `draws` without column names, rows with missing values removed,
+#' @return `draws` without column names, rows with non-finite values removed,
 #'   and attributes `type` and `requested`
 #' @noRd
 draws_matrix <- function(draws, type, requested=nrow(draws)){
   force(requested)
   draws <- unname(as.matrix(draws))
-  draws <- draws[stats::complete.cases(draws), , drop=FALSE]
+  draws <- draws[rowSums(!is.finite(draws)) == 0, , drop=FALSE]
   attr(draws, "type") <- type
   attr(draws, "requested") <- max(requested, nrow(draws))
   draws

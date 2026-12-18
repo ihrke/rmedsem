@@ -326,7 +326,7 @@ result_fields <- c("package", "standardized", "nobs", "ci.level", "ci.type", "po
                    "primary", "significant",
                    "other.routes", "direct.effect", "total.effect", "med.approach",
                    "med.data", "classification", "moderation", "effect.size", "prior",
-                   "nboot", "nboot.requested", "mcreps", "ndraws", "seed")
+                   "nboot", "nboot.requested", "nboot.inadmissible", "mcreps", "ndraws", "seed")
 
 
 #' Built-in test as a function f(effect, est, draws, level)

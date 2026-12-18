@@ -167,7 +167,9 @@ model is searched for other paths from X to Y), and
 optionally \code{ordered} (names of ordered categorical variables). It is used to
 check that the mediation paths exist and to resolve the names of
 interaction terms: an interaction of \code{X} and \code{W} may be called \code{X:W},
-\code{W:X}, \code{XW} or \code{WX}.}
+\code{W:X}, \code{XW} or \code{WX}. Standardized coefficients of terms with \code{:} must
+be standardized with SD(X) SD(W); for the other names, \code{\link[=rmedsem]{rmedsem()}}
+warns that the standard deviation of the product is used.}
 \item{\code{med_estimates(mod, paths, standardized = TRUE, ...)}}{The
 estimates of the regression paths in \code{paths} (a data frame with
 columns \code{lhs} and \code{rhs}). A list with elements
@@ -195,7 +197,9 @@ posterior draws of the regression paths in \code{paths}: a numeric matrix
 with one row per draw and one column per row of \code{paths}, with
 \code{attr(, "type")} set to \code{"bootstrap"} or \code{"posterior"}, and
 optionally \code{attr(, "requested")}, the number of requested bootstrap
-samples including failed ones (the rows are the usable samples). The default
+samples including failed ones (the rows are the usable samples), and
+\code{attr(, "inadmissible")}, the number of rows with inadmissible
+solutions. The default
 method returns \code{NULL} (no draws), and the indirect effect is then
 tested with the Monte-Carlo method.}
 \item{\code{med_check(mod, ...)}}{Stops (or warns) for models that are not

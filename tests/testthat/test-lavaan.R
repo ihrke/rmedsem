@@ -286,10 +286,14 @@ test_that("equality-constrained paths get the right covariances", {
   fit <- lavaan::sem("read ~ a * math\n science ~ a * read + math\n ind := a*a",
                      data = rmedsem::hsbdemo)
   # unstandardized: same as lavaan's defined parameter
-  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE)
+  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE,
+                 effect.size = NULL)
   pe <- lavaan::parameterEstimates(fit)
   expect_equal(out$delta[["se"]], pe$se[pe$lhs == "ind"], tolerance = 1e-8)
-  # standardized: delta method with the standardized vcov, by position
+  # standardized: delta method with the standardized vcov, by position (without
+  # the defined parameter, whose standardized value is ambiguous)
+  fit <- lavaan::sem("read ~ a * math\n science ~ a * read + math",
+                     data = rmedsem::hsbdemo)
   out <- rmedsem(fit, "math", "read", "science")
   ss <- lavaan::standardizedSolution(fit)
   V <- lavaan::lavInspect(fit, "vcov.std.all")[1:3, 1:3]
@@ -380,6 +384,26 @@ test_that("standardized moderation effects give a warning", {
                  "Standardized moderation effects")
 })
 
+test_that("X:W has the scale of SD(X) * SD(W), a product variable has not", {
+  set.seed(3)
+  n <- 500
+  x <- rnorm(n, 2, 2)
+  w <- 0.5 * x + rnorm(n, 1, 1.5)
+  m <- 0.4 * x + 0.3 * w + 0.25 * x * w + rnorm(n, 0, 2)
+  y <- 0.5 * m + 0.3 * x + rnorm(n, 0, 2)
+  d <- data.frame(x, w, m, y, xw = x * w)
+  run <- function(term)
+    rmedsem(lavaan::sem(sprintf("m ~ x + w + %s\n y ~ m + x", term), data = d),
+            "x", "m", "y", moderator = "w", standardized = TRUE)
+  # reference: regression with standardized x and w
+  a3 <- coef(lm(scale(m) ~ scale(x) * scale(w)))[[4]]
+  expect_no_warning(out <- run("x:w"))
+  expect_equal(out$moderation$coefs$moi$coef, a3, tolerance = 0.005)
+  expect_warning(out <- run("xw"), "'xw' are variables of their own")
+  expect_gt(out$moderation$coefs$moi$coef, 1.5 * a3)
+  expect_match(plot(out)$labels$subtitle, "Effects at w = 0")
+})
+
 test_that("ordered mediators or outcomes give a warning", {
   d <- rmedsem::hsbdemo
   d$sci3 <- cut(d$science, 3, labels = FALSE)
@@ -432,4 +456,32 @@ test_that("an interaction of X and M gives a warning", {
   fit <- lavaan::sem("read ~ math\n science ~ read + math + math:read", data = d)
   expect_warning(rmedsem(fit, "math", "read", "science"),
                  "interaction of 'math' and 'read' on 'science'")
+})
+
+test_that("ceq.simple = TRUE gives a clear error only with equality constraints", {
+  run <- function(model)
+    rmedsem(lavaan::sem(model, data = rmedsem::hsbdemo, ceq.simple = TRUE),
+            "math", "read", "science")
+  expect_error(run("read ~ a*math\n science ~ a*read + math"), "ceq.simple = FALSE")
+  expect_no_error(run("read ~ math\n science ~ read + math"))
+})
+
+test_that("inadmissible bootstrap samples are counted", {
+  expect_warning(fit <- lavaan::sem(mchoice_simple, data = rmedsem::mchoice[1:60, ],
+                                    se = "bootstrap", bootstrap = 60, iseed = 1),
+                 "nonadmissible")
+  n <- length(attr(lavaan::lavInspect(fit, "boot"), "nonadmissible"))
+  expect_gt(n, 0)
+  for (std in c(TRUE, FALSE)) {
+    out <- rmedsem(fit, "OwnLook", "SelfEst", "MentWell", standardized = std)
+    expect_equal(out$nboot.inadmissible, n)
+  }
+  expect_output(print(out), sprintf("bootstrap 60 (%d inadmissible)", n), fixed = TRUE)
+})
+
+test_that("the coefficient plot points out other paths from X to Y", {
+  fit <- lavaan::sem("read ~ math\n write ~ math\n science ~ read + math + write",
+                     data = rmedsem::hsbdemo)
+  out <- suppressWarnings(rmedsem(fit, "math", "read", "science"))
+  expect_match(plot(out)$labels$caption, "other\npaths from 'math' to 'science'")
 })

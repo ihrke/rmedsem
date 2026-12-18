@@ -31,7 +31,8 @@ is a * b + c.
 The model can contain other variables, and one call analyses one mediator. If there are
 other directed paths from X to Y, for example through a second mediator, a * b + c is
 not the full total effect. `rmedsem()` then gives a warning and does not interpret the
-ratio of the indirect to the total effect.
+ratio of the indirect to the total effect. Models in which the effect of X on Y passes
+through a feedback loop, such as M -> Y and Y -> M, are rejected.
 
 The effects can be read as causal only under assumptions that the data cannot confirm:
 
@@ -125,7 +126,8 @@ p. 122).
 
 The distribution of a product of two estimates is in general not normal. The Sobel and
 delta tests use a normal approximation; the percentile intervals of the Monte-Carlo and
-bootstrap tests do not.
+bootstrap tests do not. **lavaan** and **plssem** keep bootstrap samples with inadmissible
+solutions, such as negative variances; the output gives their number for **lavaan**.
 
 For these two tests, `rmedsem()` also reports a p-value, computed from estimate /
 standard error. It is a normal approximation and can disagree with the interval. **The
@@ -169,8 +171,10 @@ Y have a standard deviation of 1. `standardized = FALSE` uses the original units
 **cSEM**, **plssem** and **blavaan** results are always standardized. For a binary X
 coded 0 and 1, unstandardized effects are differences between the two groups.
 
-With a moderator, the default is `standardized = FALSE`, because packages differ in how
-they standardize an interaction term.
+With a moderator, the default is `standardized = FALSE`. Standardized moderation effects
+are changes per standard deviation of W only if the interaction is a term `X:W` of the
+model. If the product is a variable of its own, such as a column `XW` of the data, it is
+standardized with its own standard deviation, and `rmedsem()` gives a warning.
 
 ## Bayesian models
 

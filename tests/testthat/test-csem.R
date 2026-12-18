@@ -171,8 +171,10 @@ test_that("cSEM: its own arguments are not reported as unused", {
   skip_if_not_installed("cSEM")
   fit <- cSEM::csem(rmedsem::mchoice, mchoice_simple)
   expect_no_warning(rmedsem(fit, "OwnLook", "SelfEst", "MentWell", nbootstrap = 50, seed = 1))
-  expect_warning(rmedsem(fit, "OwnLook", "SelfEst", "MentWell", nboot = 50, seed = 1),
+  expect_warning(out <- rmedsem(fit, "OwnLook", "SelfEst", "MentWell", nboot = 30,
+                                nbootstrap = 50, seed = 1),
                  "'nboot' are not used")
+  expect_equal(out$nboot.requested, 50)
 })
 
 test_that("cSEM: inadmissible solutions give a warning", {

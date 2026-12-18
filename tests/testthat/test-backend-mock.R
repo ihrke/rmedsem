@@ -276,3 +276,22 @@ test_that("mock backend: posterior summaries of moderated mediation", {
   expect_output(print(suppressWarnings(run(inference = list(short = short)))), "Posterior SD")
   expect_no_error(ggplot2::ggplot_build(plot(out2)))
 })
+
+test_that("unused arguments are dropped, unnamed ones give an error", {
+  fit <- mock_fit()
+  class(fit) <- c("mockprep", "mockfit")
+  .S3method("med_prepare", "mockprep", function(mod, nbootstrap = 100, ...) {
+    mod$paths$est <- mod$paths$est * nbootstrap / 100
+    mod
+  })
+  run <- function(...) rmedsem(fit, "X", "M", "Y", seed = 1, ...)
+  expect_warning(out <- run(nboot = 50), "'nboot' are not used")
+  expect_equal(out, run())
+  expect_warning(out <- run(nboot = 50, nbootstrap = 200), "'nboot' are not used")
+  expect_equal(out, run(nbootstrap = 200))
+  expect_false(isTRUE(all.equal(run(nbootstrap = 200), run())))
+  expect_warning(out <- run(paths = 1), "'paths' are not used")
+  expect_equal(out, run())
+  expect_error(rmedsem(fit, "X", "M", "Y", "zlc", 0.05, NULL, TRUE, 100, 0.95, NULL, NULL,
+                       NULL, FALSE, 1, 99), "must be named")
+})

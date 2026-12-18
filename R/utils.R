@@ -62,13 +62,15 @@ check_count <- function(x, name, min=1, max=Inf){
 #' functions; an argument that none of the extractor methods for the
 #' class of `mod` has (e.g. `seed` for a lavaan model) is ignored.
 #' @param mod the fitted model
-#' @param dots names of the arguments in `...`
-#' @return `NULL` (invisibly)
+#' @param ... the arguments in `...` of [rmedsem()]; stops if one has no name
+#' @return the names of the unused arguments
 #' @noRd
-check_dots <- function(mod, dots){
-  dots <- dots[nzchar(dots)]
-  if (length(dots) == 0)
-    return(invisible(NULL))
+check_dots <- function(mod, ...){
+  if (...length() == 0)
+    return(character(0))
+  dots <- names(list(...))
+  if (is.null(dots) || any(!nzchar(dots)))
+    stop("All further arguments of rmedsem() must be named.", call.=FALSE)
   generics <- c("med_check", "med_structure", "med_prepare", "med_estimates",
                 "med_draws", "med_nobs")
   used <- character(0)
@@ -80,12 +82,13 @@ check_dots <- function(mod, dots){
         break
       }
     }
-  unused <- setdiff(dots, used)
+  # these are set by rmedsem()
+  unused <- setdiff(dots, setdiff(used, c("mod", "paths", "standardized", "...")))
   if (length(unused) > 0)
     warning(sprintf("Argument(s) %s are not used for models of class '%s' and are ignored.",
                     paste(sprintf("'%s'", unused), collapse=", "), class(mod)[1]),
             call.=FALSE)
-  invisible(NULL)
+  unused
 }
 
 #' @rdname check_string

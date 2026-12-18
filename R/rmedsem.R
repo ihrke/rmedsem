@@ -1,6 +1,6 @@
 # Suppress R CMD check NOTEs for NSE variables used in ggplot2
 utils::globalVariables(c(
-  "package", "method", "effect", "ypos", "coef", "lower", "upper",
+  "package", "method", "effect", "coef", "lower", "upper",
   "eff", "value", "label"
 ))
 
@@ -27,16 +27,15 @@ utils::globalVariables(c(
 #' 1. The indirect effect a * b is tested with each method in `inference`
 #'    (see [rmedsem-inference]). The primary method (argument `primary`)
 #'    is used for the Zhao, Lynch & Chen approach and the effect sizes,
-#'    and to test the direct, total and moderation effects.
+#'    and to test the total and moderation effects. The direct effect is
+#'    tested with its standard error from the model.
 #' 1. The type of mediation is classified and the effect sizes are
 #'    computed.
 #'
 #' @param mod a fitted SEM: an object of class `lavaan`, `cSEMResults`,
 #'   `blavaan`, `modsem` or `PlsModel` (\pkg{plssem}), or of another class
 #'   with methods for the extractor functions (see [rmedsem-backends]).
-#'   `blavaan` models containing latent variables must be fitted with
-#'   `save.lvs = TRUE`; `PlsModel` objects must be fitted with
-#'   `bootstrap = TRUE`.
+#'   `PlsModel` objects must be fitted with `bootstrap = TRUE`.
 #' @param indep a string, the name of the independent variable (X). This
 #'   can be an interaction term such as `"W:X"` (mediated moderation).
 #' @param med a string, the name of the mediator (M)
@@ -84,10 +83,12 @@ utils::globalVariables(c(
 #'   (a b3 + a3 b) is reported in addition. All effects without the
 #'   moderator (indirect, direct and total) are the effects at W = 0, which
 #'   is the mean of W for latent moderators and for centered observed
-#'   moderators. Standardized moderation effects depend on how the backend
-#'   standardizes the interaction terms (in general, the standard deviation
-#'   of X:W is not SD(X) SD(W)); therefore the default is
-#'   `standardized = FALSE` with a moderator.
+#'   moderators. The default is `standardized = FALSE` with a moderator.
+#'   Standardized moderation effects are changes per standard deviation of W
+#'   only if the interaction is a term `X:W` of the model. A product that is a
+#'   variable of its own (e.g. a column `XW` of the data, or the
+#'   product-indicator methods of \pkg{modsem}) is standardized with its own
+#'   standard deviation, and `rmedsem()` gives a warning.
 #' @param inference `NULL` (default) or the methods to test the indirect
 #'   effect: a character vector of built-in methods (`"sobel"`, `"delta"`,
 #'   `"montc"`, `"boot"`, `"bayes"`; see [rmedsem-inference]) or a list of
@@ -305,7 +306,7 @@ utils::globalVariables(c(
 #'     SelfEst ~ OwnLook + smv + smv:OwnLook
 #'     MentWell ~ OwnLook + SelfEst + smv + smv:OwnLook
 #'   "
-#'   # method = "lms" estimates the interaction without product indicators
+#'   # "dblcent" is fast; "lms" needs no product indicators but is slower
 #'   est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 #'
 #'   # mediated moderation
@@ -363,7 +364,18 @@ rmedsem <- function(mod, indep, med, dep,
   check_ci_level(ci.two.tailed)
   mcreps <- resolve_mcreps(mcreps)
   check_flag(hdi, "hdi")
-  check_dots(mod, names(list(...)))
+  unused <- check_dots(mod, ...)
+  if (length(unused) > 0) {
+    # unused arguments are dropped: passed on, they could partially match an
+    # argument of an extractor (e.g. nboot and nbootstrap)
+    dots <- list(...)
+    return(do.call(rmedsem, c(
+      list(mod=mod, indep=indep, med=med, dep=dep, approach=approach,
+           p.threshold=p.threshold, effect.size=effect.size, standardized=standardized,
+           mcreps=mcreps, ci.two.tailed=ci.two.tailed, moderator=moderator,
+           inference=inference, primary=primary, hdi=hdi, seed=seed),
+      dots[!names(dots) %in% unused]), quote=TRUE))
+  }
   if (!is.null(seed)) {
     check_count(seed, "seed", min=0, max=.Machine$integer.max)
     restore <- save_rng()
@@ -372,13 +384,6 @@ rmedsem <- function(mod, indep, med, dep,
   }
   if (!is.null(moderator)) {
     check_string(moderator, "moderator")
-    if (standardized)
-      warning(paste0("Standardized moderation effects depend on how the backend ",
-                     "standardizes the interaction terms (e.g. the standard deviation of ",
-                     "X:W is in general not SD(X) * SD(W)), so they are not the effects of ",
-                     "a change of W by one standard deviation. Unstandardized effects ",
-                     "(standardized = FALSE, the default with a moderator) are recommended."),
-              call.=FALSE)
     if (moderator %in% c(indep, med, dep))
       stop("'moderator' must be different from 'indep', 'med' and 'dep'.", call.=FALSE)
   }
@@ -421,6 +426,8 @@ rmedsem <- function(mod, indep, med, dep,
   # estimates and draws
   mod <- if (is.null(seed)) med_prepare(mod, ...) else med_prepare(mod, seed=seed, ...)
   est <- path_estimates(mod, paths, standardized, ...)
+  if (est$standardized)
+    check_product_scale(paths)
   draws <- path_draws(mod, paths, est$standardized, ...)
   if (identical(attr(draws, "type"), "bootstrap") &&
       nrow(draws) < 0.9 * attr(draws, "requested"))
@@ -535,6 +542,7 @@ rmedsem <- function(mod, indep, med, dep,
   if ("boot" %in% names(methods)) {
     res$nboot <- nrow(draws)
     res$nboot.requested <- attr(draws, "requested")
+    res$nboot.inadmissible <- attr(draws, "inadmissible")
   }
   if ("montc" %in% names(methods))
     res$mcreps <- mcreps
@@ -580,6 +588,31 @@ mediation_paths <- function(struct, indep, med, dep, moderator){
                         "with '%s' or '%s' (e.g., '%s:%s')."),
                  moderator, indep, med, moderator, indep), call.=FALSE)
   paths
+}
+
+
+#' Warn about standardized coefficients of product variables
+#'
+#' With an interaction term `X:W`, the packages standardize the coefficient
+#' with SD(X) * SD(W), which the moderation effects require. A product that is
+#' a variable of its own (`XW`, also in the product-indicator models of
+#' modsem) is standardized with its own standard deviation, which is in
+#' general different.
+#' @param paths the result of `mediation_paths()`
+#' @return `NULL` (invisibly)
+#' @noRd
+check_product_scale <- function(paths){
+  terms <- unique(paths$rhs[paths$role %in% c("a3", "b3", "c3") & paths$exists])
+  product <- terms[!grepl(":", terms, fixed=TRUE)]
+  if (length(product) > 0)
+    warning(sprintf(paste0("Standardized moderation effects are not the effects of a change ",
+                           "of the moderator by one standard deviation here: the interaction ",
+                           "term(s) %s are variables of their own and standardized with the ",
+                           "standard deviation of the product. Use unstandardized effects ",
+                           "(standardized = FALSE) or, if the package supports it, an ",
+                           "interaction term X:W in the model."),
+                    paste(sprintf("'%s'", product), collapse=", ")), call.=FALSE)
+  invisible(NULL)
 }
 
 
@@ -713,6 +746,7 @@ path_draws <- function(mod, paths, standardized, ...){
   requested <- attr(d, "requested")
   attr(draws, "requested") <- if (is.numeric(requested) && length(requested) == 1)
                                 max(requested, nrow(d)) else nrow(d)
+  attr(draws, "inadmissible") <- attr(d, "inadmissible")
   draws
 }
 

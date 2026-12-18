@@ -40,9 +40,9 @@ plot_effect <- function(res, description=TRUE){
     ggplot2::labs(title=wrap(sprintf("Effects of '%s' on '%s' via '%s'",
                                      res$vars$indep, res$vars$dep, res$vars$med),
                              width=45),
-                  subtitle=sprintf("Estimation: %s (%s)", res$package,
+                  subtitle=sprintf("Estimation: %s (%s)%s", res$package,
                                    if (isTRUE(res$standardized)) "standardized"
-                                   else "unstandardized"),
+                                   else "unstandardized", moderator_note(res)),
                   x="Effect", y=NULL, caption=descr.label) +
     ggplot2::theme_minimal() +
     ggplot2::theme(plot.caption=ggplot2::element_text(hjust=0))
@@ -76,13 +76,27 @@ plot_coef <- function(res){
     ggplot2::labs(title=paste(strwrap(sprintf("Effects of '%s' on '%s' via '%s'",
                                               res$vars$indep, res$vars$dep, res$vars$med),
                                       width=45), collapse="\n"),
-                  subtitle=sprintf("%s, %s; estimated with %s", ci_label(res),
+                  subtitle=sprintf("%s, %s; estimated with %s%s", ci_label(res),
                                    if (isTRUE(res$standardized)) "standardized"
-                                   else "unstandardized", res$package),
-                  x="Estimate", y=NULL) +
+                                   else "unstandardized", res$package, moderator_note(res)),
+                  x="Estimate", y=NULL,
+                  caption=if (length(res$other.routes) > 0)
+                    sprintf(paste0("Total: a * b + c for '%s' only; the model has other\n",
+                                   "paths from '%s' to '%s'."),
+                            res$vars$med, res$vars$indep, res$vars$dep)) +
     ggplot2::theme_minimal() +
     ggplot2::theme(plot.title.position="plot",
                    panel.grid.minor=ggplot2::element_blank(),
                    panel.grid.major.y=ggplot2::element_blank(),
                    axis.text=ggplot2::element_text(size=ggplot2::rel(1.1)))
+}
+
+#' Line for the subtitle of plots of moderated mediation
+#' @param res an `rmedsem` object
+#' @return a string, empty without moderator
+#' @noRd
+moderator_note <- function(res){
+  if (!isTRUE(res$moderation$has.moderator))
+    return("")
+  sprintf("\nEffects at %s = 0 (moderator)", res$moderation$moderator)
 }

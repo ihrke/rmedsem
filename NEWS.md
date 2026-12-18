@@ -21,8 +21,8 @@
 * Bootstrap test for lavaan models fitted with `se = "bootstrap"`
 * Moderated mediation for all supported packages that estimate interactions
 * Moderation effects in `summary()`, `coef()`, `confint()` and `as.data.frame()`
-* Warnings for further paths from X to Y, ordered variables, non-convergence and
-  failed bootstrap samples
+* Warnings for further paths from X to Y, an interaction of X and M, ordered
+  variables, non-convergence and failed bootstrap samples
 * New vignettes: "Get started with rmedsem", "Technical details" and "Adding a
   backend and an inference method"
 
@@ -32,7 +32,8 @@
   rejected (before: results of the first group)
 * lavaan: corrected standard errors for models with equality constraints
 * Interaction terms could be confused with other variables of a similar name
-* Clear errors for fixed paths, missing standard errors and invalid arguments
+* Clear errors for fixed paths, feedback loops, missing standard errors and invalid
+  arguments
 
 # rmedsem 1.1.1
 

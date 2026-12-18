@@ -43,6 +43,23 @@ check_lavaan_se <- function(mod){
   invisible(NULL)
 }
 
+#' Stop for lavaan models fitted with `ceq.simple = TRUE` and equality
+#' constraints
+#'
+#' lavaan then has no standardized covariance matrix, and the rows of the
+#' unstandardized one do not match the indices of the free parameters.
+#' @param mod a fitted `lavaan` model
+#' @return `NULL` (invisibly)
+#' @noRd
+check_lavaan_ceq <- function(mod){
+  free <- lavaan::parTable(mod)$free
+  if (isTRUE(lavaan::lavInspect(mod, "options")$ceq.simple) && anyDuplicated(free[free > 0]))
+    stop("Equality constraints in lavaan models fitted with ceq.simple = TRUE are not ",
+         "supported by rmedsem(); fit the model with ceq.simple = FALSE (lavaan's default).",
+         call.=FALSE)
+  invisible(NULL)
+}
+
 #' Positions of the paths among the free parameters of a lavaan model
 #' @param pt the parameter table
 #' @param paths data frame with columns `lhs` and `rhs`
@@ -75,6 +92,7 @@ lavaan_boot_std <- function(tab){
 med_check.lavaan <- function(mod, ...){
   check_lavaan_groups(mod)
   check_lavaan_se(mod)
+  check_lavaan_ceq(mod)
   if (!lavaan::lavInspect(mod, "converged"))
     warning("The lavaan model did not converge; results may not be trustworthy.",
             call.=FALSE)
@@ -120,6 +138,10 @@ med_estimates.lavaan <- function(mod, paths, standardized = TRUE, ...){
 med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
   if (lavaan::lavInspect(mod, "options")$se != "bootstrap")
     return(NULL)
+  boot <- lavaan::lavInspect(mod, "boot")
+  failed <- attr(boot, "error.idx")
+  # inadmissible solutions (e.g. negative variances) are kept by lavaan
+  inadmissible <- length(setdiff(attr(boot, "nonadmissible"), failed))
   if (standardized) {
     # the standardized solution of each bootstrap sample (lavaan >= 0.6-13)
     tab <- lavaan::standardizedsolution(mod)
@@ -132,13 +154,15 @@ med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
     draws <- draws[, path_rows(tab, paths), drop=FALSE]
   } else {
     pt <- lavaan::parTable(mod)
-    draws <- lavaan::lavInspect(mod, "boot")
-    error.idx <- attr(draws, "error.idx")
-    if (length(error.idx) > 0)
-      draws <- draws[-error.idx, , drop=FALSE]
+    draws <- boot
+    if (length(failed) > 0)
+      draws <- draws[-failed, , drop=FALSE]
     draws <- draws[, free_index(pt, paths), drop=FALSE]
   }
-  draws_matrix(draws, "bootstrap", requested=lavaan::lavInspect(mod, "options")$bootstrap)
+  draws <- draws_matrix(draws, "bootstrap",
+                        requested=lavaan::lavInspect(mod, "options")$bootstrap)
+  attr(draws, "inadmissible") <- inadmissible
+  draws
 }
 
 #' @rdname rmedsem-backends
