@@ -39,7 +39,9 @@ fit <- lavaan::sem(model, data = hsbdemo)
 
 X can be continuous or binary. M and Y must be continuous (observed or latent). Check
 the fit of the model with the functions of the estimation package before you interpret
-the mediation analysis.
+the mediation analysis. This is not possible for the model above: it has zero degrees of
+freedom and therefore fits any data perfectly. Models with latent variables or further
+restrictions can be tested.
 
 ## Run the mediation analysis
 

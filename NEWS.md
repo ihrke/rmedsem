@@ -25,6 +25,7 @@
 * Warnings for further paths from X to Y, interactions that are ignored, the scale
   of standardized interactions, ordered variables, non-convergence and failed
   bootstrap samples
+* RIT and the effect plot are withheld if X and M interact
 * New vignettes: "Get started with rmedsem", "Technical details" and "Adding a
   backend and an inference method"
 
@@ -36,6 +37,7 @@
 * modsem: corrected standard errors of standardized effects; multi-group models are
   rejected (before: results of the first group)
 * lavaan: corrected standard errors for models with equality constraints
+* Test functions: the covariance matrix is matched to the coefficients by name
 * Interaction terms could be confused with other variables of a similar name
 * Clear errors for fixed paths, feedback loops, missing standard errors and invalid
   arguments
