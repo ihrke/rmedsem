@@ -144,45 +144,28 @@ test_that("Upsilon works with latent variables", {
 })
 
 
-# --- Cross-validation with MBESS ---
+# --- Reference: Upsilon computed from two regressions ---
 
-# Point estimates taken from MBESS::upsilon() and patched to work with new
-# lavaan: the original used lavaan::lavInspectSampleCov(), which was removed,
-# and is replaced by lavaan::lavInspect(mod, "sampstat")$cov. The bootstrap
-# branches of the original are not needed here and were removed.
-upsilon_mbess_patched <- function(x, mediator, dv) {
-  data <- data.frame(x = x, mediator = mediator, dv = dv)
-  med.model <- paste0(paste0(colnames(data)[2], "~", colnames(data)[1]),
-                      " \n ", paste0(colnames(data)[3], "~", colnames(data)[1],
-                                     "+", colnames(data)[2]))
-  med.res <- lavaan::sem(med.model, data)
-  samp_cov <- lavaan::lavInspect(med.res, "sampstat")$cov
-  upsilon <- lavaan::coef(med.res)[1]^2 * lavaan::coef(med.res)[3]^2 *
-    samp_cov["x", "x"] / samp_cov["dv", "dv"]
-  adj.upsilon <- (lavaan::coef(med.res)[1]^2 - lavaan::vcov(med.res)[1, 1]) *
-    (lavaan::coef(med.res)[3]^2 - lavaan::vcov(med.res)[3, 3]) *
-    samp_cov["x", "x"] / samp_cov["dv", "dv"]
-  upsES.out <- data.frame(Est = c(upsilon, adj.upsilon),
-                          row.names = c("Upsilon", "Adj Upsilon"))
-  colnames(upsES.out) <- "Estimate"
-  upsES.out
-}
-
-test_that("Upsilon matches MBESS upsilon (patched)", {
+test_that("Upsilon agrees with its definition", {
   d <- rmedsem::hsbdemo
-  mbess_out <- upsilon_mbess_patched(x = d$math, mediator = d$read,
-                                     dv = d$science)
+  med <- lm(read ~ math, data = d)
+  dep <- lm(science ~ read + math, data = d)
+  a <- coef(med)[["math"]]
+  b <- coef(dep)[["read"]]
+  # maximum likelihood variances: divisor n
+  ml <- nrow(d) / c(med$df.residual, dep$df.residual)
+  var.a <- vcov(med)["math", "math"] / ml[1]
+  var.b <- vcov(dep)["read", "read"] / ml[2]
+  scale <- var(d$math) / var(d$science)
 
   mod <- lavaan::sem("read ~ math\nscience ~ read + math", data = d)
   out <- rmedsem(mod, indep = "math", med = "read", dep = "science",
                  standardized = TRUE, effect.size = "upsilon")
-
-  # Unadjusted values should match exactly (algebraically equivalent).
-  # Adjusted values differ slightly because MBESS uses unstandardized SEs
-  # while we use standardized SEs for the bias correction.
-  expect_equal(out$effect.size$upsilon$unadjusted, mbess_out["Upsilon", "Estimate"],
-               tolerance = 1e-6)
-  expect_equal(out$effect.size$upsilon$adjusted, mbess_out["Adj Upsilon", "Estimate"],
+  expect_equal(out$effect.size$upsilon$unadjusted, a^2 * b^2 * scale, tolerance = 1e-6)
+  # Adjustment of Lachowicz et al. (2018) with the variances of the
+  # unstandardized estimates; rmedsem() uses those of the standardized
+  # estimates: not the same estimator, but close in samples of this size
+  expect_equal(out$effect.size$upsilon$adjusted, (a^2 - var.a) * (b^2 - var.b) * scale,
                tolerance = 1e-2)
 })
 
