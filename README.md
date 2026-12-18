@@ -22,7 +22,7 @@ Features:
   [plssem](https://cran.r-project.org/package=plssem)), Bayesian SEM
   ([blavaan](https://cran.r-project.org/package=blavaan)) and latent
   interactions ([modsem](https://modsem.org))
-- **Multiple Tests of the indirect effect**: Sobel, delta, Monte-Carlo,
+- **Multiple tests of the indirect effect**: Sobel, delta, Monte-Carlo,
   bootstrap or posterior, with the type of mediation and effect sizes
 - **Moderated mediation** and mediated moderation
 - **Extensible** with further tests and estimation packages
