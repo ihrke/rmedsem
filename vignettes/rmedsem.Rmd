@@ -1,0 +1,116 @@
+---
+title: "Get started with rmedsem"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with rmedsem}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette goes through a first mediation analysis step by step. It uses a small
+model with observed variables. Models with latent variables work in the same way.
+
+## Fit the model
+
+We use the `hsbdemo` data, which are included in `rmedsem`. Mathematical skills
+(`math`) predict the performance in science (`science`) directly, and indirectly
+through the ability to read (`read`):
+
+- X, the independent variable: `math`
+- M, the mediator: `read`
+- Y, the dependent variable: `science`
+
+The model is first fitted with an estimation package, here **lavaan**. It must contain
+the paths X -> M, M -> Y and X -> Y:
+
+```{r}
+library(rmedsem)
+
+model <- "
+  read ~ math
+  science ~ read + math
+"
+fit <- lavaan::sem(model, data = hsbdemo)
+```
+
+X can be continuous or binary. M and Y must be continuous (observed or latent). Check
+the fit of the model with the functions of the estimation package before you interpret
+the mediation analysis.
+
+## Run the mediation analysis
+
+`rmedsem()` takes the fitted model and the names of the three variables. The `seed`
+makes the Monte-Carlo test reproducible:
+
+```{r}
+out <- rmedsem(fit, indep = "math", med = "read", dep = "science", seed = 1)
+summary(out)
+```
+
+The summary has three parts:
+
+- **Effects.** The indirect effect is the product of the paths X -> M and M -> Y. It is
+  tested with three methods, which have the same estimate but different standard errors
+  and intervals. The total effect is the sum of the indirect and the direct effect.
+- **Type of mediation** according to two procedures: Baron and Kenny, as adapted for SEM
+  by Iacobucci et al. (2007), and Zhao, Lynch and Chen (2010). The types summarize
+  significance tests and do not prove a causal process.
+- **Effect sizes.** RIT is the ratio of the indirect to the total effect, RID the ratio
+  of the indirect to the direct effect, and Upsilon the variance in Y that is explained
+  indirectly by X through M.
+
+Printing the object shows how the procedures come to their result:
+
+```{r}
+out
+```
+
+## Extract the estimates
+
+```{r}
+coef(out)
+confint(out)
+```
+
+`as.data.frame()`, `RIT()`, `RID()`, `Upsilon()` and `plot()` give further access to the
+results.
+
+## Main options
+
+| Argument | Use |
+|:---------|:----|
+| `standardized = FALSE` | effects in the original units of the variables |
+| `approach = "zlc"` or `"bk"` | only one of the two procedures |
+| `ci.two.tailed = 0.9` | another level of the intervals |
+| `inference` | the tests of the indirect effect |
+| `primary` | the test that is used for the Zhao, Lynch & Chen approach and for the total effect |
+| `moderator` | moderated mediation |
+
+For example, the delta method instead of the Monte-Carlo test:
+
+```{r}
+out <- rmedsem(fit, indep = "math", med = "read", dep = "science",
+               inference = c("sobel", "delta"), primary = "delta")
+confint(out)
+```
+
+`inference` also accepts your own test functions, see
+`vignette("extending", package = "rmedsem")`.
+
+## Several mediators or outcomes
+
+One call analyses one mediator and one outcome. For a model with several pathways, call
+`rmedsem()` once for each. If there are other paths from X to Y in the model, for
+example through a second mediator, `rmedsem()` warns that the reported total effect
+contains only the selected one.
+
+## Next steps
+
+- `vignette("methods", package = "rmedsem")` describes the assumptions, tests, decision
+  rules and effect sizes.
+- The [website](https://ihrke.github.io/rmedsem/) has examples for the other estimation
+  packages (**cSEM**, **plssem**, **blavaan**, **modsem**) and for moderated mediation.

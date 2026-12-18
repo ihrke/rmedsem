@@ -14,7 +14,7 @@ set.seed(1)
 `rmedsem()` returns an object of class `rmedsem`. Besides printing it, there
 are several functions to summarize the results, extract estimates for further
 processing, and visualize them. We use the simple mediation model from the
-[Getting started](../index.html#getting-started) section as an example:
+[Get started](rmedsem.html) vignette as an example:
 
 ```{r setup}
 library(rmedsem)

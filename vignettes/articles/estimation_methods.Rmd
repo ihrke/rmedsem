@@ -68,7 +68,11 @@ print(out)
 ```
 
 
-### Example 3 (lavaan) 
+### Example 3 (lavaan)
+
+This model has latent and observed variables and several pathways. The latent variables
+describe how people who go to a gym see themselves and why they work out: to build up
+muscles (`Muscle`) or to lose weight (`Weight`).
 
 ```{r}
 model03 <- "
@@ -81,6 +85,21 @@ model03 <- "
    Weight ~ Appearance + Attractive + age
 "
 mod <- sem(model03, data=rmedsem::workout)
+```
+
+`lavaan` warns that an estimated variance is negative. It is the residual variance of
+`sexy`, one of only two indicators of `Attractive`:
+
+```{r}
+pe <- parameterEstimates(mod)
+pe[pe$lhs == "sexy" & pe$op == "~~", c("est", "se", "ci.lower", "ci.upper")]
+```
+
+The interval includes positive values, so this can be due to sampling error, but the
+results for this model should be interpreted with caution. Each pathway is analysed with
+its own call:
+
+```{r}
 rmedsem(mod, indep="Attractive", med="Appearance", dep="Muscle", seed=1)
 ```
 
