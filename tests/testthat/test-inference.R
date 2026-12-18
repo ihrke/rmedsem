@@ -491,3 +491,45 @@ test_that("without the Sobel test, only the Zhao, Lynch & Chen approach is the d
   expect_error(rmedsem(fit, "math", "read", "science", approach = c("bk", "zlc"),
                        inference = "delta"), "requires the Sobel test")
 })
+
+test_that("test functions align the covariance matrix with the coefficients", {
+  ind <- med_effects()$indirect
+  est <- list(coef = c(a = 0.5, b = 0.2), vcov = diag(c(a = 0.01, b = 0.09)))
+  dimnames(est$vcov) <- list(c("a", "b"), c("a", "b"))
+  turned <- list(coef = est$coef, vcov = est$vcov[2:1, 2:1])
+  for (test in list(med_test_sobel, med_test_delta)) {
+    expect_equal(test(ind, est)[["se"]], sqrt(0.2^2 * 0.01 + 0.5^2 * 0.09))
+    expect_equal(test(ind, turned), test(ind, est))
+  }
+  set.seed(1)
+  expect_equal(med_test_montecarlo(ind, turned)[["se"]], 0.153, tolerance = 0.05)
+  # names of the model parameters or no names: the order of the coefficients
+  for (n in list(NULL, list(c("M~X", "Y~M"), c("M~X", "Y~M")))) {
+    other <- est
+    dimnames(other$vcov) <- n
+    expect_equal(med_test_delta(ind, other), med_test_delta(ind, est))
+  }
+  dimnames(turned$vcov) <- list(c("a", "c"), c("a", "c"))
+  expect_error(med_test_delta(ind, turned), "must be the names of 'est\\$coef'")
+})
+
+test_that("effects match the names of the coefficients exactly", {
+  ind <- med_effects()$indirect
+  expect_error(ind$fun(c(a3 = 2, b = 3)), "Effect 'indirect' has no value.*'a3', 'b'")
+  expect_error(ind$fun(cbind(a3 = 1:2, b = 3)), "has no value")
+  expect_equal(ind$fun(cbind(a = 1:2, b = 3, a3 = 9)), c(3, 6))
+  optional <- med_effect("optional", \(p) if (is.null(p$c3)) p$c else p$c + p$c3)
+  expect_equal(optional$fun(c(c = 1)), 1)
+  expect_equal(med_effect("with", \(p) with(p, a * b))$fun(c(a = 2, b = 3)), 6)
+})
+
+test_that("test functions handle named and extreme levels and single draws", {
+  ind <- med_effects()$indirect
+  est <- list(coef = c(a = 0.5, b = 0.2), vcov = diag(2) * 0.01)
+  expect_identical(med_test_delta(ind, est, level = c(ci = 0.9)),
+                   med_test_delta(ind, est, level = 0.9))
+  expect_true(all(is.finite(med_test_delta(ind, est, level = 1 - 1e-16))))
+  expect_error(med_test_montecarlo(ind, est, theta = cbind(a = 1, b = 1)), "two rows")
+  draws <- structure(cbind(a = 1, b = 1), type = "bootstrap")
+  expect_error(med_test_bootstrap(ind, est, draws), "two rows")
+})

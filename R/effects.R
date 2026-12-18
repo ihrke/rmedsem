@@ -69,10 +69,23 @@ med_effect <- function(name, fun, gradient = NULL){
     stop("'fun' must be a function.", call.=FALSE)
   if (!is.null(gradient) && !is.function(gradient))
     stop("'gradient' must be NULL or a function.", call.=FALSE)
-  as_args <- function(theta)
-    if (is.matrix(theta)) as.data.frame(theta) else as.list(theta)
+  # the class makes `p$a` match exactly, not also `a3`
+  as_args <- function(theta) {
+    p <- if (is.matrix(theta)) as.data.frame(theta) else as.list(theta)
+    class(p) <- c("med_theta", class(p)[class(p) != "list"])
+    p
+  }
   structure(list(name=name,
-                 fun=function(theta) fun(as_args(theta)),
+                 fun=function(theta) {
+                   value <- fun(as_args(theta))
+                   if (length(value) == 0)
+                     stop(sprintf(paste0("Effect '%s' has no value: it may use path ",
+                                         "coefficients that are missing (available: %s)."),
+                                  name, paste(sprintf("'%s'", if (is.matrix(theta)) colnames(theta)
+                                                      else names(theta)), collapse=", ")),
+                          call.=FALSE)
+                   value
+                 },
                  gradient=if (!is.null(gradient)) function(theta) gradient(as_args(theta))),
             class="med_effect")
 }
@@ -133,6 +146,15 @@ effect_gradient <- function(effect, theta){
   }
   grad
 }
+
+#' Path coefficients by their exact names
+#' @param x a list or data frame of path coefficients
+#' @param name the role of a path
+#' @return the coefficient(s), or `NULL` if there is none with this name
+#' @noRd
+#' @export
+`$.med_theta` <- function(x, name)
+  x[[name, exact=TRUE]]
 
 #' @export
 print.med_effect <- function(x, ...){

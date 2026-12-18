@@ -413,7 +413,8 @@ xm_interaction <- function(paths, indep, med, dep)
 #' @param level interval level
 #' @param draws `NULL` or a matrix of draws with a column per element of
 #'   `est$coef`
-#' @return `NULL` (invisibly); stops with an informative error
+#' @return `est`, with the rows and columns of `vcov` in the order of `coef`;
+#'   stops with an informative error
 #' @noRd
 check_test_args <- function(est, level, draws = NULL){
   check_ci_level(level, "level")
@@ -428,11 +429,33 @@ check_test_args <- function(est, level, draws = NULL){
     stop(sprintf("'est$vcov' must be a numeric %d x %d matrix without missing values.",
                  k, k), call.=FALSE)
   if (!is.null(draws) &&
-      (!is.matrix(draws) || !all(names(est$coef) %in% colnames(draws))))
-    stop("'draws' must be a matrix with one named column per path coefficient.",
-         call.=FALSE)
-  invisible(NULL)
+      (!is.matrix(draws) || !all(names(est$coef) %in% colnames(draws)) || nrow(draws) < 2))
+    stop("'draws' must be a matrix with one named column per path coefficient and at ",
+         "least two rows.", call.=FALSE)
+  est$vcov <- align_vcov(as.matrix(V), names(est$coef))
+  est
 }
+
+#' Covariance matrix in the order of the path coefficients
+#' @param V a covariance matrix
+#' @param roles names of the coefficients
+#' @return `V` with rows and columns in the order of `roles`. The order is not
+#'   changed if `V` has no names or other names than the coefficients (e.g.
+#'   `Y~X`); stops if only some of the names agree.
+#' @noRd
+align_vcov <- function(V, roles){
+  for (d in 1:2) {
+    n <- dimnames(V)[[d]]
+    if (!any(n %in% roles))
+      next
+    if (!setequal(n, roles) || anyDuplicated(n))
+      stop("The row and column names of 'est$vcov' must be the names of 'est$coef'.",
+           call.=FALSE)
+    V <- if (d == 1) V[roles, , drop=FALSE] else V[, roles, drop=FALSE]
+  }
+  V
+}
+
 
 
 #' Save the state of R's random number generator

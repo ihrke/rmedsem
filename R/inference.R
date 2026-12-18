@@ -121,7 +121,7 @@ NULL
 #' @noRd
 wald_test <- function(coef, se, level){
   z <- coef/se
-  w <- stats::qnorm(1 - (1 - level)/2)
+  w <- stats::qnorm((1 - level)/2, lower.tail=FALSE)
   c(coef=coef, se=se, zval=z, pval=2*stats::pnorm(-abs(z)),
     lower=coef - w*se, upper=coef + w*se)
 }
@@ -157,7 +157,8 @@ require_draws <- function(draws, type, method){
 #' @rdname rmedsem-inference
 #' @export
 med_test_sobel <- function(effect, est, draws = NULL, level = 0.95, ...){
-  check_test_args(est, level)
+  est <- check_test_args(est, level)
+  level <- unname(level)
   g <- effect_gradient(effect, est$coef)
   se <- sqrt(sum(g^2 * diag(as.matrix(est$vcov))))
   wald_test(effect$fun(est$coef), se, level)
@@ -166,7 +167,8 @@ med_test_sobel <- function(effect, est, draws = NULL, level = 0.95, ...){
 #' @rdname rmedsem-inference
 #' @export
 med_test_delta <- function(effect, est, draws = NULL, level = 0.95, ...){
-  check_test_args(est, level)
+  est <- check_test_args(est, level)
+  level <- unname(level)
   g <- effect_gradient(effect, est$coef)
   se <- sqrt(drop(t(g) %*% est$vcov %*% g))
   wald_test(effect$fun(est$coef), se, level)
@@ -176,12 +178,14 @@ med_test_delta <- function(effect, est, draws = NULL, level = 0.95, ...){
 #' @export
 med_test_montecarlo <- function(effect, est, draws = NULL, level = 0.95, R = 5000,
                                 theta = NULL, ...){
-  check_test_args(est, level)
+  est <- check_test_args(est, level)
+  level <- unname(level)
   if (is.null(theta)) {
     theta <- montecarlo_draws(est, R)
-  } else if (!is.matrix(theta) || !all(names(est$coef) %in% colnames(theta))) {
-    stop("'theta' must be a matrix with one named column per path coefficient.",
-         call.=FALSE)
+  } else if (!is.matrix(theta) || !all(names(est$coef) %in% colnames(theta)) ||
+             nrow(theta) < 2) {
+    stop("'theta' must be a matrix with one named column per path coefficient and at ",
+         "least two rows.", call.=FALSE)
   }
   sample_test(effect$fun(est$coef), effect$fun(theta), level)
 }
@@ -202,7 +206,8 @@ montecarlo_draws <- function(est, R){
 #' @export
 med_test_bootstrap <- function(effect, est, draws, level = 0.95, ...){
   draws <- require_draws(draws, "bootstrap", "bootstrap")
-  check_test_args(est, level, draws)
+  est <- check_test_args(est, level, draws)
+  level <- unname(level)
   sample_test(effect$fun(est$coef), effect$fun(draws), level)
 }
 
@@ -211,7 +216,8 @@ med_test_bootstrap <- function(effect, est, draws, level = 0.95, ...){
 med_test_posterior <- function(effect, est, draws, level = 0.95, hdi = FALSE, ...){
   check_flag(hdi, "hdi")
   draws <- require_draws(draws, "posterior", "posterior")
-  check_test_args(est, level, draws)
+  est <- check_test_args(est, level, draws)
+  level <- unname(level)
   samples <- effect$fun(draws)
   coef <- mean(samples)
   se <- stats::sd(samples)
