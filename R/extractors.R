@@ -15,7 +15,8 @@
 #'     the estimation package, a string), `vars` (character vector with all
 #'     variables in the model) and `paths` (a data frame with columns `lhs`
 #'     and `rhs`, one row per regression path `lhs ~ rhs`, and optionally a
-#'     logical column `free`, `FALSE` for paths fixed to a value). It is used to
+#'     logical column `free`, `FALSE` for paths fixed to a value), and
+#'     optionally `ordered` (names of ordered categorical variables). It is used to
 #'     check that the mediation paths exist and to resolve the names of
 #'     interaction terms: an interaction of `X` and `W` may be called `X:W`,
 #'     `W:X`, `XW` or `WX`.}

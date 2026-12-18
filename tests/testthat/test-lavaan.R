@@ -378,3 +378,10 @@ test_that("standardized moderation effects give a warning", {
                          standardized = TRUE),
                  "Standardized moderation effects")
 })
+
+test_that("ordered mediators or outcomes give a warning", {
+  d <- rmedsem::hsbdemo
+  d$sci3 <- cut(d$science, 3, labels = FALSE)
+  fit <- lavaan::sem("read ~ math\n sci3 ~ read + math", data = d, ordered = "sci3")
+  expect_warning(rmedsem(fit, "math", "read", "sci3"), "'sci3' are ordered")
+})

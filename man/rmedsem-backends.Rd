@@ -148,7 +148,8 @@ a complete example.
 the estimation package, a string), \code{vars} (character vector with all
 variables in the model) and \code{paths} (a data frame with columns \code{lhs}
 and \code{rhs}, one row per regression path \code{lhs ~ rhs}, and optionally a
-logical column \code{free}, \code{FALSE} for paths fixed to a value). It is used to
+logical column \code{free}, \code{FALSE} for paths fixed to a value), and
+optionally \code{ordered} (names of ordered categorical variables). It is used to
 check that the mediation paths exist and to resolve the names of
 interaction terms: an interaction of \code{X} and \code{W} may be called \code{X:W},
 \code{W:X}, \code{XW} or \code{WX}.}

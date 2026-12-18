@@ -23,7 +23,8 @@ lavaan_structure <- function(mod, package){
   list(package=package,
        vars=unique(c(pt$lhs[model.rows], pt$rhs[model.rows])),
        paths=data.frame(lhs=pt$lhs[pt$op == "~"], rhs=pt$rhs[pt$op == "~"],
-                        free=pt$free[pt$op == "~"] > 0))
+                        free=pt$free[pt$op == "~"] > 0),
+       ordered=lavaan::lavNames(mod, "ov.ord"))
 }
 
 #' Stop for lavaan models without standard errors

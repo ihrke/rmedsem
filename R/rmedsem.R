@@ -168,6 +168,16 @@ utils::globalVariables(c(
 #' See [rmedsem-methods] for functions to print, summarize and extract
 #' results, [effect-sizes] for effect sizes and [plot.rmedsem()] for plots.
 #'
+#' @section Variable types:
+#' The mediator M and the dependent variable Y must be continuous (observed
+#' variables or latent variables); the independent variable X can be
+#' continuous or binary. For a binary X, the unstandardized effects
+#' (`standardized = FALSE`) are the differences between the two groups;
+#' standardized effects are per standard deviation of X. If M or Y is an
+#' ordered (categorical) observed variable in \pkg{lavaan} or
+#' \pkg{blavaan}, the paths are effects on its latent response variable,
+#' not on the observed scale, and a warning is given.
+#'
 #' @section Backends:
 #' \describe{
 #'   \item{`lavaan`}{The indirect effect is tested with the Sobel, Delta and
@@ -348,6 +358,12 @@ rmedsem <- function(mod, indep, med, dep,
   check_mediation_model(vars=struct$vars, paths=struct$paths,
                         indep=indep, med=med, dep=dep)
   paths <- mediation_paths(struct, indep, med, dep, moderator)
+  ordered <- intersect(c(med, dep), struct$ordered)
+  if (length(ordered) > 0)
+    warning(sprintf(paste0("The variable(s) %s are ordered (categorical). The paths are ",
+                           "effects on their latent response variables, not on the ",
+                           "observed scale."),
+                    paste(sprintf("'%s'", ordered), collapse=", ")), call.=FALSE)
   routes <- other_routes(struct$paths, indep, med, dep)
   if (length(routes) > 0)
     warning(sprintf(paste0("The model has other directed paths from '%s' to '%s' (%s). ",

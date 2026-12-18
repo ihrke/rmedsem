@@ -204,6 +204,18 @@ and to test the direct, total and moderation effects.
 computed.
 }
 }
+\section{Variable types}{
+
+The mediator M and the dependent variable Y must be continuous (observed
+variables or latent variables); the independent variable X can be
+continuous or binary. For a binary X, the unstandardized effects
+(\code{standardized = FALSE}) are the differences between the two groups;
+standardized effects are per standard deviation of X. If M or Y is an
+ordered (categorical) observed variable in \pkg{lavaan} or
+\pkg{blavaan}, the paths are effects on its latent response variable,
+not on the observed scale, and a warning is given.
+}
+
 \section{Backends}{
 
 \describe{

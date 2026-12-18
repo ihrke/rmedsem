@@ -30,8 +30,8 @@ mediated
 moderation](https://ihrke.github.io/rmedsem/articles/moderated_mediation.html)
 models using the [modsem](https://modsem.org) package.
 
-Currently, only continuous independent and mediator variables are
-supported. See [this
+The mediator and the dependent variable must be continuous (observed or
+latent); the independent variable can be continuous or binary. See [this
 article](https://ihrke.github.io/rmedsem/articles/mediation_technical.html)
 for technical details on the estimation procedure used.
 
