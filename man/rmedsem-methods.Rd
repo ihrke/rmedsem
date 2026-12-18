@@ -91,6 +91,9 @@ sizes (\code{RIT}, \code{RID}, \code{upsilon} (adjusted) and \code{upsilon.unadj
 \item{\code{effect.size.problems}}{a named character vector with an entry for
 each of \code{RIT} and \code{RID} that should not be interpreted (see
 \link{effect-sizes}), describing the reason; empty if there is none.}
+\item{\code{effect.size.notes}}{a named character vector with an entry for \code{RIT}
+if the size of the standardized total effect could not be checked;
+otherwise empty.}
 \item{\code{other.routes}}{directed paths from X to Y other than X -> Y and
 X -> M -> Y, which the total effect does not contain (at most 100).}
 \item{\code{xm.interaction}}{names of the interaction terms of X and M on Y,

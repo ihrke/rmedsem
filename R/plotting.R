@@ -25,8 +25,9 @@ plot_effect <- function(res, description=TRUE){
     problem <- effect_size_problem(res, "RIT")
     descr.label <- wrap(
       if (is.null(problem))
-        sprintf("%.1f%% of the total effect of '%s' on '%s' is mediated by '%s' (RIT).",
-                100*res$effect.size$RIT$es, res$vars$indep, res$vars$dep, res$vars$med)
+        paste(c(sprintf("%.1f%% of the total effect of '%s' on '%s' is mediated by '%s' (RIT).",
+                        100*res$effect.size$RIT$es, res$vars$indep, res$vars$dep, res$vars$med),
+                if (rit_unchecked(res)) rit_unchecked_note), collapse=" ")
       else
         sprintf("The proportion mediated (RIT) is not interpreted: %s.", problem),
       width=60)

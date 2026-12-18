@@ -67,7 +67,8 @@ indirect and direct effects have opposite signs, if the standardized total
 effect is small (|total| < 0.2; also for unstandardized results), or if the
 model has other paths from X to Y or an interaction of X and M; RID if the direct effect is not
 significant (p-value not below \code{p.threshold}), as the ratio is then
-unstable. Both are \code{NA} if their denominator is zero.
+unstable. \code{RIT()} also gives a warning if the model has no standardized
+estimates to check the size of the total effect. Both are \code{NA} if their denominator is zero.
 }
 \examples{
 mod.txt <- "

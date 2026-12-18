@@ -403,6 +403,24 @@ effect_size_problem <- function(res, which, digits=3){
 }
 
 
+#' Whether the size of the total effect could not be checked for RIT
+#'
+#' For unstandardized results of models without standardized estimates.
+#' @param res an `rmedsem` object
+#' @return logical
+#' @noRd
+rit_unchecked <- function(res){
+  r <- res$effect.size$RIT
+  # objects of earlier versions have no element tot_eff_std
+  !is.null(r$tot_eff_std) && is.na(r$tot_eff_std) && is.null(effect_size_problem(res, "RIT"))
+}
+
+#' Note for `rit_unchecked()`
+#' @noRd
+rit_unchecked_note <- paste("The model has no standardized total effect: whether it is large",
+                            "enough to interpret RIT was not checked.")
+
+
 #' Print Effect Sizes from Mediation Analysis
 #'
 #' @param res the `rmedsem` object to print
@@ -428,6 +446,8 @@ print_effectsize <- function(res, digits=3, indent=3){
       with(es$RIT, cat(sprintf("%s(%s/%s) = %s\n", indesstr, fmt(ind_eff), fmt(tot_eff), fmt(es))))
       with(es$RIT, cat(sprintf("%sMeaning that about %.0f%% of the effect of '%s'\n", indesstr, es*100, res$vars$indep)))
       with(es$RIT, cat(sprintf("%son '%s' is mediated by '%s'\n", indesstr, res$vars$dep, res$vars$med)))
+      if (rit_unchecked(res))
+        cat_wrapped(rit_unchecked_note, indent + 6)
     }
   }
 

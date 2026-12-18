@@ -439,3 +439,18 @@ test_that("a variable with the name of a product is named in a message", {
   fit <- lavaan::sem(crossover_model, data = crossover_data(200))
   expect_no_message(rmedsem(fit, "X", "M", "Y", moderator = "W"))
 })
+
+test_that("RIT is marked if the size of the total effect could not be checked", {
+  fit <- lavaan::sem("read ~ math\nscience ~ read + math", data = rmedsem::hsbdemo)
+  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE, seed = 1)
+  expect_length(summary(out)$effect.size.notes, 0)
+  expect_no_warning(RIT(out))
+  # as for a model without standardized estimates
+  out$effect.size$RIT$tot_eff_std <- NA_real_
+  expect_warning(r <- RIT(out), "was not checked")
+  expect_equal(r, out$effect.size$RIT$es)
+  expect_named(summary(out)$effect.size.notes, "RIT")
+  expect_output(print(summary(out)), "was not checked")
+  expect_output(print(out), "was not\\s+checked")
+  expect_match(gsub("\n", " ", plot(out, type = "effect")$labels$caption), "was not checked")
+})

@@ -23,7 +23,8 @@
 #' effect is small (|total| < 0.2; also for unstandardized results), or if the
 #' model has other paths from X to Y or an interaction of X and M; RID if the direct effect is not
 #' significant (p-value not below `p.threshold`), as the ratio is then
-#' unstable. Both are `NA` if their denominator is zero.
+#' unstable. `RIT()` also gives a warning if the model has no standardized
+#' estimates to check the size of the total effect. Both are `NA` if their denominator is zero.
 #'
 #' @param res an `rmedsem` object
 #' @param adjusted logical; if `TRUE` (default), return the bias-adjusted
@@ -78,6 +79,8 @@ RIT.rmedsem <- function(res, ...) {
   problem <- effect_size_problem(res, "RIT")
   if (!is.null(problem))
     warning(sprintf("RIT should not be interpreted: %s.", problem), call.=FALSE)
+  else if (rit_unchecked(res))
+    warning(rit_unchecked_note, call.=FALSE)
   return(res$effect.size$RIT$es)
 }
 
@@ -213,6 +216,9 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #'   \item{`effect.size.problems`}{a named character vector with an entry for
 #'     each of `RIT` and `RID` that should not be interpreted (see
 #'     [effect-sizes]), describing the reason; empty if there is none.}
+#'   \item{`effect.size.notes`}{a named character vector with an entry for `RIT`
+#'     if the size of the standardized total effect could not be checked;
+#'     otherwise empty.}
 #'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
 #'     X -> M -> Y, which the total effect does not contain (at most 100).}
 #'   \item{`xm.interaction`}{names of the interaction terms of X and M on Y,
@@ -299,6 +305,7 @@ summary.rmedsem <- function(object, ...) {
     zlc.method   = if (!is.null(zlc)) zlc_method(object),
     effect.size  = effect.size,
     effect.size.problems = if (is.null(problems)) character(0) else problems,
+    effect.size.notes = c(RIT=if (rit_unchecked(object)) rit_unchecked_note),
     other.routes = object$other.routes,
     xm.interaction = object$xm.interaction
   ), class = "summary.rmedsem")
@@ -388,6 +395,8 @@ print.summary.rmedsem <- function(x, digits = 3, ...) {
       cat(sprintf("  %s = %s\n", names(es)[i], fmt(es[[i]])))
       if (names(x$effect.size)[i] %in% names(problems))
         cat_wrapped(sprintf("(not interpreted: %s)", problems[[names(x$effect.size)[i]]]), 6)
+      if (names(x$effect.size)[i] %in% names(x$effect.size.notes))
+        cat_wrapped(x$effect.size.notes[[names(x$effect.size)[i]]], 6)
     }
   }
   cat("\n")
