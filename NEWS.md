@@ -104,6 +104,12 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* lavaan with `se = "bootstrap"`: the variance-covariance matrix of the
+  standardized paths combined the bootstrap standard errors (diagonal) with
+  covariances from the delta-method transformation of the unstandardized
+  bootstrap covariances. It is now computed from the standardized bootstrap
+  samples, like lavaan's standard errors; this changes the delta and
+  Monte-Carlo results for such fits slightly.
 * lavaan: in models with equality constraints (the same label on several
   paths), the variance-covariance matrix of the paths was looked up by
   label, so that the same parameter was used twice and the standard errors
