@@ -7,7 +7,7 @@ This is an update of rmedsem (1.1.0 -> 1.2.0). The main changes are:
   further estimation packages and further tests can be added by users.
 - Corrections of standard errors, effect sizes and classifications in some
   models, and more checks of the input models.
-- Three vignettes (getting started; statistical methods; extending the package).
+- Three vignettes (getting started; technical details; extending the package).
 
 See NEWS.md for details.
 
