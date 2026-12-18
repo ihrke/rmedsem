@@ -164,6 +164,22 @@ med_check.blavaan <- function(mod, ...){
 med_structure.blavaan <- function(mod, ...)
   lavaan_structure(mod, "blavaan")
 
+#' Priors of the paths of a blavaan model
+#' @param mod a `blavaan` model
+#' @param paths data frame with columns `lhs` and `rhs`
+#' @return a list with elements `beta` (blavaan's default prior of
+#'   regression coefficients) and `paths` (named character vector, the prior
+#'   of each path as given in the parameter table; the default where none is
+#'   given)
+#' @noRd
+blavaan_priors <- function(mod, paths){
+  default <- unname(blavaan::blavInspect(mod, "dp")["beta"])
+  pt <- lavaan::parTable(mod)
+  pr <- if (is.null(pt$prior)) rep("", nrow(paths)) else pt$prior[path_rows(pt, paths)]
+  pr[is.na(pr) | !nzchar(pr)] <- default
+  list(beta=default, paths=stats::setNames(pr, sprintf("%s ~ %s", paths$lhs, paths$rhs)))
+}
+
 #' @rdname rmedsem-backends
 #' @export
 med_estimates.blavaan <- function(mod, paths, standardized = TRUE, ...){
@@ -172,7 +188,7 @@ med_estimates.blavaan <- function(mod, paths, standardized = TRUE, ...){
                        est=colMeans(draws), se=apply(draws, 2, stats::sd),
                        pvalue=pmin(colMeans(draws > 0), colMeans(draws < 0))),
        vcov=stats::cov(draws), standardized=TRUE,
-       prior=list(beta=blavaan::blavInspect(mod, "dp")["beta"]))
+       prior=blavaan_priors(mod, paths))
 }
 
 #' @rdname rmedsem-backends

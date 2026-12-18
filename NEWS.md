@@ -104,6 +104,10 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* blavaan: the printed prior is the prior of each mediation path from the
+  parameter table (new element `prior$paths`); before, blavaan's default
+  prior of regression coefficients was printed also when a path had its own
+  prior.
 * Convergence is checked in the same way for all backends: blavaan warns
   for a single chain, R-hat values that are missing or above 1.05, and
   effective sample sizes below 100 (before, a missing R-hat gave an error

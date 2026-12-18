@@ -389,6 +389,26 @@ is_bayes <- function(res)
   isTRUE(res$posterior) || "bayes" %in% res$est.methods
 
 
+#' Print the priors of the mediation paths
+#' @param prior `NULL` or a list with elements `beta` (the default prior)
+#'   and `paths` (the prior of each path)
+#' @return `NULL` (invisibly)
+#' @noRd
+print_prior <- function(prior){
+  if (is.null(prior))
+    return(invisible(NULL))
+  pr <- prior$paths
+  if (is.null(pr) || length(unique(pr)) == 1) {
+    p <- if (is.null(pr)) prior$beta else pr[[1]]
+    if (!is.null(p))
+      cat(sprintf("Prior of the paths: %s\n", p))
+  } else {
+    cat("Priors of the paths:\n")
+    cat(sprintf("   %s: %s\n", names(pr), pr), sep="")
+  }
+  invisible(NULL)
+}
+
 #' @rdname rmedsem-methods
 #' @export
 print.rmedsem <- function(x, digits=3, indent=3, ci_moderation=FALSE, ...){
@@ -397,8 +417,7 @@ print.rmedsem <- function(x, digits=3, indent=3, ci_moderation=FALSE, ...){
   check_flag(ci_moderation, "ci_moderation")
   print_header(x)
   if (is_bayes(x)) {
-    if (!is.null(x$prior$beta))
-      cat(sprintf("Prior (regression coefs): %s\n", x$prior$beta))
+    print_prior(x$prior)
     print_bayes_table(x, digits=digits)
   } else {
     print_freq_table(x, digits=digits)

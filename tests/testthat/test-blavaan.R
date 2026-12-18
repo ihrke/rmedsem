@@ -213,3 +213,27 @@ test_that("blavaan: convergence warnings for a single short chain", {
   expect_match(w, "effective sample size is below 100", all = FALSE)
   expect_no_warning(med_check(setup_blavaan()))
 })
+
+test_that("blavaan: the priors of the paths are reported", {
+  skip_on_cran()
+  skip_if_not_installed("blavaan")
+  m <- "ind60 =~ x1 + x2 + x3
+        dem60 =~ y1 + y2 + y3 + y4
+        dem65 =~ y5 + y6 + y7 + y8
+        dem60 ~ ind60
+        dem65 ~ prior('normal(0.5,1)')*ind60 + dem60"
+  fit <- suppressWarnings(blavaan::bsem(m, data = lavaan::PoliticalDemocracy, std.lv = TRUE,
+                                        n.chains = 1, burnin = 100, sample = 100, seed = 1,
+                                        bcontrol = list(refresh = 0)))
+  pt <- lavaan::parTable(fit)
+  ref <- pt$prior[pt$op == "~"]
+  out <- suppressWarnings(rmedsem(fit, "ind60", "dem60", "dem65"))
+  expect_equal(unname(out$prior$paths), ref[c(1, 3, 2)])  # a, b, c
+  expect_equal(out$prior$paths[["dem65 ~ ind60"]], "normal(0.5,1)")
+  output <- capture.output(print(out))
+  expect_true(any(grepl("dem65 ~ ind60: normal\\(0.5,1\\)", output)))
+  # the same prior for all paths is printed once
+  output <- capture.output(print(suppressWarnings(rmedsem(setup_blavaan(), "ind60", "dem60",
+                                                          "dem65"))))
+  expect_true(any(grepl("^Prior of the paths: normal\\(0,10\\)", output)))
+})

@@ -160,8 +160,9 @@ utils::globalVariables(c(
 #'     IE(1) - IE(0)), `indirect.slope` (only if both a and b are moderated:
 #'     the slope of the indirect effect at W = 0) and `total.effect` (the
 #'     change of the total effect from W = 0 to 1); see [med_effect].}
-#'   \item{`prior`}{(Bayesian models only) the prior of the regression
-#'     coefficients.}
+#'   \item{`prior`}{(Bayesian models only) a list with elements `beta`,
+#'     the default prior of regression coefficients, and `paths`, the prior
+#'     of each mediation path (from the parameter table).}
 #'   \item{`nboot`, `mcreps`}{number of (usable) bootstrap and
 #'     Monte-Carlo samples, if used.}
 #'   \item{`nboot.requested`}{number of requested bootstrap samples,

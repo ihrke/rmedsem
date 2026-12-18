@@ -168,8 +168,9 @@ mediation according to each approach (\code{NULL} if not requested).}
 IE(1) - IE(0)), \code{indirect.slope} (only if both a and b are moderated:
 the slope of the indirect effect at W = 0) and \code{total.effect} (the
 change of the total effect from W = 0 to 1); see \link{med_effect}.}
-\item{\code{prior}}{(Bayesian models only) the prior of the regression
-coefficients.}
+\item{\code{prior}}{(Bayesian models only) a list with elements \code{beta},
+the default prior of regression coefficients, and \code{paths}, the prior
+of each mediation path (from the parameter table).}
 \item{\code{nboot}, \code{mcreps}}{number of (usable) bootstrap and
 Monte-Carlo samples, if used.}
 \item{\code{nboot.requested}}{number of requested bootstrap samples,
