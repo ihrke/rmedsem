@@ -61,8 +61,8 @@ interpreted if the standardized total effect is not too small
 2018), an R-squared-type measure of the variance in Y explained
 indirectly by X through M, computed from standardized coefficients.}
 }
-\code{RIT()} and \code{RID()} give a warning (and the printed output of \code{\link[=rmedsem]{rmedsem()}}
-does not report them) if they should not be interpreted: RIT if the
+\code{RIT()} and \code{RID()} give a warning (and \code{print()} does not report them and
+\code{summary()} marks them as not interpreted) if they should not be interpreted: RIT if the
 indirect and direct effects have opposite signs, if the standardized total
 effect is small (|total| < 0.2; also for unstandardized results), or if the
 model has other paths from X to Y; RID if the direct effect is not

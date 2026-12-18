@@ -17,8 +17,8 @@
 #'     2018), an R-squared-type measure of the variance in Y explained
 #'     indirectly by X through M, computed from standardized coefficients.}
 #' }
-#' `RIT()` and `RID()` give a warning (and the printed output of [rmedsem()]
-#' does not report them) if they should not be interpreted: RIT if the
+#' `RIT()` and `RID()` give a warning (and `print()` does not report them and
+#' `summary()` marks them as not interpreted) if they should not be interpreted: RIT if the
 #' indirect and direct effects have opposite signs, if the standardized total
 #' effect is small (|total| < 0.2; also for unstandardized results), or if the
 #' model has other paths from X to Y; RID if the direct effect is not
@@ -422,6 +422,9 @@ effects_table <- function(res){
                     estimate=get_num(v, "coef"), se=get_num(v, "se"),
                     zval=get_num(v, "zval"), pval=get_num(v, "pval"),
                     lower=get_num(v, "lower"), upper=get_num(v, "upper"))
+    # only the tests of the indirect effect store the z-value
+    if (!bayes && is.na(r$zval) && isTRUE(r$se > 0))
+      r$zval <- r$estimate / r$se
     if (bayes) {
       r$pvpos <- get_num(v, "pvpos")
       r$pvneg <- get_num(v, "pvneg")

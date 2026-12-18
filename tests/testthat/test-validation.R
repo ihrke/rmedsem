@@ -364,3 +364,9 @@ test_that("many mediators in sequence do not enumerate all paths", {
   expect_length(r, 2^3 - 2)
   expect_null(attr(r, "truncated"))
 })
+
+test_that("summary() has z-values for all frequentist effects", {
+  fit <- lavaan::sem(crossover_model, data = crossover_data(200))
+  e <- summary(rmedsem(fit, "X", "M", "Y", moderator = "W"))$effects
+  expect_equal(e$zval, e$estimate / e$se)
+})
