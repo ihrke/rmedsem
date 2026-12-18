@@ -236,7 +236,8 @@ the comments of the editor of the Journal of Statistical Software.
   with product-indicator latent variables.
 * The type of mediation is computed once and stored in
   `res$classification`.
-* New vignette "Adding a backend and an inference method".
+* New vignettes "Methods in rmedsem" (assumptions, tests, decision rules,
+  effect sizes) and "Adding a backend and an inference method".
 
 ## Bug fixes
 

@@ -324,7 +324,8 @@ if (requireNamespace("modsem", quietly = TRUE)) {
     SelfEst ~ OwnLook + smv + smv:OwnLook
     MentWell ~ OwnLook + SelfEst + smv + smv:OwnLook
   "
-  est <- modsem::modsem(m, data = rmedsem::mchoice, method = "lms")
+  # method = "lms" estimates the interaction without product indicators
+  est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 
   # mediated moderation
   rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell")

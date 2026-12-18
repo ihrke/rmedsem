@@ -1,7 +1,7 @@
 # Suppress R CMD check NOTEs for NSE variables used in ggplot2
 utils::globalVariables(c(
   "package", "method", "effect", "ypos", "coef", "lower", "upper",
-  "eff", "value"
+  "eff", "value", "label"
 ))
 
 #' Mediation Analysis for Structural Equation Models
@@ -305,7 +305,8 @@ utils::globalVariables(c(
 #'     SelfEst ~ OwnLook + smv + smv:OwnLook
 #'     MentWell ~ OwnLook + SelfEst + smv + smv:OwnLook
 #'   "
-#'   est <- modsem::modsem(m, data = rmedsem::mchoice, method = "lms")
+#'   # method = "lms" estimates the interaction without product indicators
+#'   est <- modsem::modsem(m, data = rmedsem::mchoice, method = "dblcent")
 #'
 #'   # mediated moderation
 #'   rmedsem(est, indep = "smv:OwnLook", med = "SelfEst", dep = "MentWell")
