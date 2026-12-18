@@ -415,3 +415,67 @@ test_that("method properties: framework and interval", {
   expect_error(rmedsem(fit, "math", "read", "science", inference = list(qb = qb),
                        approach = "zlc"), "'interval'")
 })
+
+test_that("a user-defined random test is decided by the reported interval", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math",
+                     data = rmedsem::hsbdemo[1:91, ])
+  run <- function(...)
+    rmedsem(fit, "math", "read", "science", approach = "zlc", effect.size = NULL,
+            inference = list(own = med_test_montecarlo), ...)
+  # the lower limit is close to zero: with new draws, the decision changes
+  for (seed in c(1:10, 40)) {
+    out <- run(seed = seed)
+    expect_identical(out$significant[["own"]], out$own[["lower"]] > 0)
+    # other levels: the same draws for the reported interval and the decision
+    out90 <- run(seed = seed, ci.two.tailed = 0.9)
+    expect_identical(out90$significant, out$significant)
+    expect_gt(out90$own[["lower"]], out$own[["lower"]])
+    expect_identical(out90$own[["se"]], out$own[["se"]])
+  }
+})
+
+test_that("the signs in the ZLC approach are those of the reported estimates", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  neg <- function(effect, est, draws, level, ...)
+    c(coef = -0.1, se = 0.02, pval = 0.001, lower = -0.2, upper = -0.05)
+  out <- rmedsem(fit, "math", "read", "science", approach = "zlc",
+                 inference = list(neg = neg))
+  expect_identical(out$classification$zlc, "competitive")
+})
+
+test_that("invalid results of user-defined tests give an error", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  ok <- c(coef = 0.1, se = 0.1, pval = 0.1, lower = -0.1, upper = 0.3)
+  run <- function(...) {
+    r <- replace(ok, names(c(...)), c(...))
+    rmedsem(fit, "math", "read", "science", approach = "zlc",
+            inference = list(own = function(effect, est, draws, level, ...) r))
+  }
+  expect_no_error(run())
+  expect_no_error(run(se = NA, pval = NA))
+  # a percentile interval can exclude the estimate
+  expect_no_error(run(lower = 0.2))
+  expect_error(run(coef = NA), "'coef'")
+  expect_error(run(se = -1), "negative standard error")
+  expect_error(run(pval = 12), "outside \\[0, 1\\]")
+  expect_error(run(lower = 0.5), "'lower' larger than 'upper'")
+})
+
+test_that("names that clash with elements of the result or labels are rejected", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  run <- function(nm)
+    rmedsem(fit, "math", "read", "science", approach = "zlc",
+            inference = stats::setNames(list("delta", med_test_delta), c("", nm)))
+  for (nm in c("moderationTest", "nboot2", "mcreps2", "ndraws2"))
+    expect_error(run(nm), "reserved")
+  expect_error(run("Delta"), "same label")
+})
+
+test_that("named numbers can be used as arguments", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  run <- function(...) rmedsem(fit, "math", "read", "science", seed = 1, ...)
+  expect_equal(run(ci.two.tailed = c(level = 0.95), p.threshold = c(alpha = 0.05),
+                   mcreps = c(n = 5000)),
+               run())
+  expect_error(run(p.threshold = 1e-17), "too small")
+})

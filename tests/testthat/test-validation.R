@@ -68,7 +68,7 @@ test_that("near the threshold, the decision follows the exact distribution", {
   expect_gt(product_quantile(0.025, est), 0)
   expect_gt(med_test_delta(ind, est)[["pval"]], 0.05)
   decide <- function(test)
-    test_significant(test, "x", ind, est, NULL, p.threshold = 0.05)
+    test_decision(test, "x", ind, est, NULL, 0.95, p.threshold = 0.05)$significant
   set.seed(1)
   expect_true(decide(\(...) med_test_montecarlo(..., R = 2e5)))
   expect_false(decide(med_test_delta))

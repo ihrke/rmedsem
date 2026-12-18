@@ -94,7 +94,7 @@ bk_type <- function(res){
 #' Whether the indirect effect is significant for a method
 #'
 #' Uses `res$significant` (the interval at level `1 - p.threshold` excludes
-#' zero, see `test_significant()`) if present, otherwise the p-value.
+#' zero, see `test_decision()`) if present, otherwise the p-value.
 #' @param res an `rmedsem` object
 #' @param method a method name
 #' @return a logical, `NA` if the test is not available
@@ -128,8 +128,12 @@ zlc_type <- function(res){
   else if (ind.sig && !dir.sig) "indirect-only"
   else if (!ind.sig && dir.sig) "direct-only"
   else if (!ind.sig && !dir.sig) "no-effect"
-  else if (with(d$coefs, moi*dom*doi) > 0) "complementary"
-  else "competitive"
+  else {
+    # sign of the reported estimate, which a user-defined test may change
+    ind <- res[[zlc_method(res)]]
+    ind <- if ("coef" %in% names(ind)) ind[["coef"]] else with(d$coefs, moi*dom)
+    if (ind * d$coefs$doi > 0) "complementary" else "competitive"
+  }
 }
 
 

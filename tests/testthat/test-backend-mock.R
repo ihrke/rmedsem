@@ -218,3 +218,23 @@ test_that("missing internal elements of other packages give a clear error", {
   expect_error(internal_element(x, c("a", "z", "y"), "lavaan"),
                "no element 'a\\$z\\$y'.*may not be supported")
 })
+
+test_that("mock backend: invalid covariance matrices and draws give an error", {
+  e <- list(coef = data.frame(est = c(1, 1), se = c(1, 1), pvalue = c(0.1, 0.1)),
+            vcov = matrix(c(1, -1.5, -1.5, 1), 2))
+  p <- data.frame(lhs = c("M", "Y"), rhs = c("X", "M"))
+  expect_error(check_estimates(e, p), "not positive semidefinite")
+  e$vcov <- matrix(1, 2, 2)  # singular: equality constraint
+  expect_no_error(check_estimates(e, p))
+
+  .S3method("med_draws", "mockdraws", function(mod, paths, ...) mod$draws)
+  run <- function(draws) {
+    fit <- mock_fit()
+    fit$draws <- structure(draws, type = "bootstrap")
+    class(fit) <- c("mockdraws", "mockfit")
+    rmedsem(fit, "X", "M", "Y")
+  }
+  expect_no_error(run(matrix(c(0.4, 0.5, 0.6), 4, 3)))
+  expect_error(run(matrix(0.5, 1, 3)), "no usable bootstrap draws")
+  expect_error(run(matrix(c(0.4, Inf), 4, 3)), "no usable bootstrap draws")
+})

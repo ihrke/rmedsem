@@ -382,7 +382,9 @@ rmedsem <- function(mod, indep, med, dep,
     if (moderator %in% c(indep, med, dep))
       stop("'moderator' must be different from 'indep', 'med' and 'dep'.", call.=FALSE)
   }
-  level <- ci.two.tailed
+  # names of the values would change the names of the results
+  level <- unname(ci.two.tailed)
+  p.threshold <- unname(p.threshold)
 
   # model structure and paths
   med_check(mod, ...)
@@ -462,13 +464,15 @@ rmedsem <- function(mod, indep, med, dep,
 
   # effects
   effects <- med_effects()
-  indirect <- lapply(stats::setNames(names(methods), names(methods)),
-                     \(m) test(m, effects$indirect))
-  # significance of the indirect effect: the interval at level
+  # the indirect effect is significant if the interval at level
   # 1 - p.threshold excludes zero
-  significant <- if (!bayes)
-    vapply(names(methods), \(m) test_significant(methods[[m]], m, effects$indirect,
-                                                  est, draws, p.threshold), logical(1))
+  indirect <- significant <- list()
+  for (m in names(methods)) {
+    r <- test_decision(methods[[m]], m, effects$indirect, est, draws, level, p.threshold)
+    indirect[[m]] <- r$test
+    significant[[m]] <- r$significant
+  }
+  significant <- if (!bayes) unlist(significant)
   # posterior summaries keep the probabilities of a positive and negative effect
   keep <- function(r, cols) r[intersect(c(cols, "pvpos", "pvneg"), names(r))]
   if (bayes) {
@@ -666,6 +670,11 @@ check_estimates <- function(e, paths){
     bad("a variance-covariance matrix that is not symmetric")
   if (any(abs(sqrt(pmax(diag(V), 0)) - co$se) > 1e-6 * pmax(co$se, sqrt(scale))))
     bad("standard errors that differ from the square roots of the diagonal of 'vcov'")
+  # singular matrices are fine (equality constraints)
+  pos <- co$se > 0
+  if (any(pos) && min(eigen(stats::cov2cor(V[pos, pos, drop=FALSE]), symmetric=TRUE,
+                            only.values=TRUE)$values) < -1e-6)
+    bad("a variance-covariance matrix that is not positive semidefinite")
   if (!is.null(e$standardized) &&
       !(is.logical(e$standardized) && length(e$standardized) == 1 && !is.na(e$standardized)))
     bad("an element 'standardized' that is not TRUE or FALSE")
@@ -695,6 +704,9 @@ path_draws <- function(mod, paths, standardized, ...){
     stop("med_draws() must return NULL or a matrix with one column per path and ",
          "attribute 'type' (\"bootstrap\" or \"posterior\"); see ?`rmedsem-backends`.",
          call.=FALSE)
+  if (!is.numeric(d) || any(!is.finite(d)) || nrow(d) < 2)
+    stop(sprintf("The model has no usable %s draws (at least 2 rows of finite numbers).",
+                 type), call.=FALSE)
   draws <- matrix(0, nrow(d), nrow(paths), dimnames=list(NULL, paths$role))
   draws[, ex$role] <- d
   attr(draws, "type") <- type

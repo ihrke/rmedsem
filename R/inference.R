@@ -307,9 +307,14 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
   if (length(clash) > 0)
     stop(sprintf("User-defined test functions must not have the names of built-in methods (%s).",
                  paste(sprintf("'%s'", clash), collapse=", ")), call.=FALSE)
-  if (any(names(methods) %in% result_fields))
-    stop(sprintf("The method names %s are reserved.",
-                 paste(sprintf("'%s'", intersect(names(methods), result_fields)), collapse=", ")),
+  # `$` matches partially: names that start with a field name are reserved, too
+  reserved <- custom[vapply(custom, \(nm) any(startsWith(nm, result_fields)), logical(1))]
+  if (length(reserved) > 0)
+    stop(sprintf("The method names %s are reserved (names of elements of the result).",
+                 paste(sprintf("'%s'", reserved), collapse=", ")), call.=FALSE)
+  if (anyDuplicated(method_label(names(methods))))
+    stop("The methods in 'inference' have the same label in the output (",
+         paste(sprintf("'%s'", method_label(names(methods))), collapse=", "), ").",
          call.=FALSE)
   methods
 }
@@ -418,30 +423,60 @@ run_test <- function(test, name, effect, est, draws, level){
     stop(sprintf(paste0("The test method '%s' must return a named numeric vector ",
                         "with elements %s."),
                  name, paste(sprintf("'%s'", required), collapse=", ")), call.=FALSE)
+  bad <- function(what)
+    stop(sprintf("The test method '%s' returned %s.", name, what), call.=FALSE)
+  if (anyDuplicated(names(r)))
+    bad("elements with the same name")
+  if (!is.finite(r[["coef"]]))
+    bad("an estimate ('coef') that is missing or not finite")
+  if (isTRUE(r[["se"]] < 0))
+    bad("a negative standard error ('se')")
+  if (isTRUE(r[["pval"]] < 0 || r[["pval"]] > 1))
+    bad("a p-value ('pval') outside [0, 1]")
+  if (isTRUE(r[["lower"]] > r[["upper"]]))
+    bad("an interval with 'lower' larger than 'upper'")
   if (!"zval" %in% names(r))
     r <- c(r[c("coef", "se")], zval=NA_real_, r[setdiff(names(r), c("coef", "se"))])
   r
 }
 
 
-#' Whether a test finds an effect significant
+#' Test of an effect and the decision whether it is significant
 #'
 #' An effect is significant if the interval of the method at level
 #' `1 - p.threshold` excludes zero. For the Sobel and delta methods this is
 #' the same as `pval < p.threshold`; for the Monte-Carlo and bootstrap
 #' methods it uses the percentile interval, not the normal-approximation
-#' p-value.
+#' p-value. If `level` is `1 - p.threshold`, this is the reported interval.
+#' Otherwise, the interval is computed in a second call. User-defined tests
+#' may draw random numbers: the second call starts from the same state of the
+#' random number generator, so that both intervals use the same draws.
 #' @param test a test function
 #' @param name the name of the method
-#' @param effect,est,draws passed to `test`
+#' @param effect,est,draws,level passed to `test`
 #' @param p.threshold the significance threshold
-#' @return `TRUE`, `FALSE` or `NA` (interval not available)
+#' @return a list with elements `test` (see `run_test()`) and `significant`
+#'   (`TRUE`, `FALSE` or `NA`, interval not available)
 #' @noRd
-test_significant <- function(test, name, effect, est, draws, p.threshold){
-  r <- run_test(test, name, effect, est, draws, 1 - p.threshold)
-  lower <- r[["lower"]]
-  upper <- r[["upper"]]
-  if (is.na(lower) || is.na(upper))
-    return(NA)
-  lower > 0 || upper < 0
+test_decision <- function(test, name, effect, est, draws, level, p.threshold){
+  same <- abs(level - (1 - p.threshold)) < sqrt(.Machine$double.eps)
+  replay <- !same && !isTRUE(attr(test, "builtin"))
+  if (replay) {
+    # make sure that the generator has a state that can be saved
+    if (!exists(".Random.seed", envir=globalenv(), inherits=FALSE))
+      stats::runif(1)
+    before <- save_rng()
+  }
+  r <- d <- run_test(test, name, effect, est, draws, level)
+  if (!same) {
+    if (replay) {
+      after <- save_rng()
+      before()
+    }
+    d <- run_test(test, name, effect, est, draws, 1 - p.threshold)
+    if (replay)
+      after()
+  }
+  list(test=r, significant=if (anyNA(d[c("lower", "upper")])) NA
+                           else d[["lower"]] > 0 || d[["upper"]] < 0)
 }

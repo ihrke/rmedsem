@@ -11,6 +11,8 @@ validate_rmedsem_args <- function(indep, med, dep, approach, p.threshold, effect
   if (!is.numeric(p.threshold) || length(p.threshold) != 1 || is.na(p.threshold) ||
       p.threshold <= 0 || p.threshold >= 1)
     stop("'p.threshold' must be a single number between 0 and 1.", call.=FALSE)
+  if (1 - p.threshold == 1)
+    stop("'p.threshold' is too small.", call.=FALSE)
   if (!is.character(approach) || length(approach) == 0 ||
       !all(approach %in% c("bk", "zlc")))
     stop("'approach' must be one or more of 'bk', 'zlc'.", call.=FALSE)
@@ -105,7 +107,7 @@ resolve_mcreps <- function(mcreps){
   if (is.null(mcreps))
     return(5000L)
   check_count(mcreps, "mcreps", min=2)
-  mcreps
+  unname(mcreps)
 }
 
 #' Check that the mediation variables and paths exist in a model
