@@ -163,7 +163,7 @@ test_that("cSEM: bootstrap CI follows ci.two.tailed", {
   out <- rmedsem(cs, indep = "OwnLook", med = "SelfEst", dep = "MentWell",
                  nbootstrap = 200, ci.two.tailed = 0.5)
   expect_length(out$boot, 6)
-  expect_length(out$total.effect, 4)
+  expect_length(out$total.effect, 5)
   # 50% CI must be narrower than the 95% normal-theory interval
   expect_lt(unname(out$boot["upper"] - out$boot["lower"]),
             2 * 1.96 * unname(out$boot["se"]))

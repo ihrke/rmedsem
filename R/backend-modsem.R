@@ -20,6 +20,10 @@ med_check.modsem <- function(mod, ...){
   tab <- modsem::parameter_estimates(mod)
   if (!is.null(tab$group) && length(unique(tab$group)) > 1)
     stop("Multi-group models are not supported by rmedsem().", call.=FALSE)
+  tab <- standardize_columns(tab)
+  if (all(is.na(tab$se[tab$op == "~"])))
+    stop("rmedsem() needs standard errors; fit the modsem model with calc.se = TRUE.",
+         call.=FALSE)
   if (inherits(mod, "modsem_pi")) {
     check_lavaan_groups(modsem::extract_lavaan(mod))
     check_lavaan_se(modsem::extract_lavaan(mod))
@@ -39,11 +43,14 @@ med_check.modsem <- function(mod, ...){
 med_structure.modsem <- function(mod, ...){
   tab <- modsem_table(mod, standardized=FALSE)
   model.rows <- tab$op %in% c("=~", "~", "~~")
+  reg <- tab[tab$op == "~", ]
+  # fixed paths have no standard error (NA for LMS/QML, 0 otherwise)
+  free <- !is.na(reg$se) & reg$se > 0
   list(package="modsem",
        vars=unique(c(tab$lhs[model.rows], tab$rhs[model.rows])),
-       # fixed paths have no standard error (NA for LMS/QML, 0 otherwise)
-       paths=data.frame(lhs=tab$lhs[tab$op == "~"], rhs=tab$rhs[tab$op == "~"],
-                        free=!is.na(tab$se[tab$op == "~"]) & tab$se[tab$op == "~"] > 0))
+       paths=data.frame(lhs=reg$lhs, rhs=reg$rhs, free=free,
+                        zero=!free & abs(reg$est) < 1e-8),
+       indicators=indicator_paths(tab))
 }
 
 #' @rdname rmedsem-backends

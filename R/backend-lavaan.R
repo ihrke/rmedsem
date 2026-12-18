@@ -29,6 +29,7 @@ lavaan_structure <- function(mod, package){
        vars=unique(c(pt$lhs[model.rows], pt$rhs[model.rows])),
        paths=data.frame(lhs=reg$lhs, rhs=reg$rhs, free=free,
                         zero=!free & abs(reg$est) < 1e-8),
+       indicators=indicator_paths(pt),
        ordered=lavaan::lavNames(mod, "ov.ord"))
 }
 

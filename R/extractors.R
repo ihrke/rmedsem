@@ -18,10 +18,13 @@
 #'     the estimation package, a string), `vars` (character vector with all
 #'     variables in the model) and `paths` (a data frame with columns `lhs`
 #'     and `rhs`, one row per regression path `lhs ~ rhs`, and optionally a
-#'     logical columns `free`, `FALSE` for paths fixed to a value, and `zero`,
-#'     `TRUE` for paths fixed to zero, which are then not followed when the
-#'     model is searched for other paths from X to Y), and
-#'     optionally `ordered` (names of ordered categorical variables). It is used to
+#'     logical column `free`, `FALSE` for paths fixed to a value, and a
+#'     logical column `zero`, `TRUE` for paths fixed to zero, which are then
+#'     not followed when the model is searched for other paths from X to Y).
+#'     Optional elements are `ordered` (names of ordered categorical variables)
+#'     and `indicators` (a data frame with columns `lhs` and `rhs`, the paths
+#'     from factors, `rhs`, to their indicators, `lhs`, which are followed
+#'     in this search). The result is used to
 #'     check that the mediation paths exist and to resolve the names of
 #'     interaction terms: an interaction of `X` and `W` may be called `X:W`,
 #'     `W:X`, `XW` or `WX`. Standardized coefficients of terms with `:` must
@@ -177,6 +180,19 @@ standardize_columns <- function(tab){
     if (!new %in% names(tab) && lookup[[new]] %in% names(tab))
       names(tab)[names(tab) == lookup[[new]]] <- new
   tab
+}
+
+#' Paths between factors or composites and their indicators
+#' @param tab a parameter table with columns `lhs`, `op`, `rhs` and `est`
+#' @return a data frame of directed paths in the format of regression paths
+#'   (`lhs ~ rhs`): factor -> indicator (`=~`) and indicator -> composite
+#'   (`<~`), without loadings fixed at zero
+#' @noRd
+indicator_paths <- function(tab){
+  nonzero <- !(abs(tab$est) < 1e-8 & (is.na(tab$se) | tab$se == 0)) %in% TRUE
+  f <- tab$op == "=~" & nonzero
+  g <- tab$op == "<~" & nonzero
+  data.frame(lhs=c(tab$rhs[f], tab$lhs[g]), rhs=c(tab$lhs[f], tab$rhs[g]))
 }
 
 #' Rows of a parameter table for regression paths

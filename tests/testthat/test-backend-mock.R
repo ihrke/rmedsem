@@ -140,8 +140,9 @@ test_that("interaction terms: exact names first, ambiguous names give an error",
   }
   # X:W preferred over the concatenated XW
   set.seed(1)
-  out <- rmedsem(fit_with(c("W", "X:W", "XW"), "W"), indep = "X", med = "M", dep = "Y",
-                 moderator = "W", approach = "zlc")
+  expect_warning(out <- rmedsem(fit_with(c("W", "X:W", "XW"), "W"), indep = "X", med = "M",
+                                dep = "Y", moderator = "W", approach = "zlc"),
+                 "not taken into account: 'XW'")
   expect_equal(out$moderation$coefs$moi$coef, 0.1)
   # both orders in the same regression: ambiguous
   expect_error(rmedsem(fit_with(c("W", "X:W", "W:X"), "W"), indep = "X", med = "M",
@@ -294,4 +295,18 @@ test_that("unused arguments are dropped, unnamed ones give an error", {
   expect_equal(out, run())
   expect_error(rmedsem(fit, "X", "M", "Y", "zlc", 0.05, NULL, TRUE, 100, 0.95, NULL, NULL,
                        NULL, FALSE, 1, 99), "must be named")
+})
+
+test_that("other paths and feedback loops are found without a column 'zero'", {
+  add_path <- function(lhs, rhs) {
+    fit <- mock_fit()
+    fit$paths <- rbind(fit$paths, data.frame(lhs = lhs, rhs = rhs, est = 0.1, se = 0.05,
+                                             pvalue = 0.05))
+    fit
+  }
+  run <- function(fit) rmedsem(fit, indep = "X", med = "M", dep = "Y", seed = 1)
+  expect_warning(out <- run(add_path(c("V", "Y"), c("X", "V"))), "X -> V -> Y")
+  expect_identical(out$other.routes, "X -> V -> Y")
+  expect_warning(run(add_path("Y", "X:M")), "interaction of 'X' and 'M'")
+  expect_error(run(add_path("M", "Y")), "feedback loop")
 })

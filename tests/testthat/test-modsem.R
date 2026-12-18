@@ -266,3 +266,11 @@ test_that("modsem: only product-indicator models have the scale of the product",
   skip_on_cran()
   expect_no_warning(check(regression_fit("modsem_int")))
 })
+
+test_that("modsem: models without standard errors give a clear error", {
+  skip_on_cran()
+  skip_if_not_installed("modsem")
+  fit <- suppressWarnings(suppressMessages(
+    modsem::modsem(mchoice_simple, data = rmedsem::mchoice, method = "lms", calc.se = FALSE)))
+  expect_error(rmedsem(fit, "OwnLook", "SelfEst", "MentWell"), "calc.se = TRUE")
+})

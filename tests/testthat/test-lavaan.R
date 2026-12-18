@@ -485,3 +485,100 @@ test_that("the coefficient plot points out other paths from X to Y", {
   out <- suppressWarnings(rmedsem(fit, "math", "read", "science"))
   expect_match(plot(out)$labels$caption, "other\npaths from 'math' to 'science'")
 })
+
+# --- interactions that are not analysed ---
+
+interaction_data <- function(n = 400) {
+  set.seed(1)
+  d <- data.frame(X = rnorm(n, 5), Z = rnorm(n, 3))
+  d$M <- 0.4*d$X + 0.3*d$Z + 0.4*d$X*d$Z + rnorm(n)
+  d$Y <- 0.3*d$M + 0.2*d$X + rnorm(n)
+  d$XZ <- d$X * d$Z
+  d
+}
+
+test_that("a warning is given for interactions that are not taken into account", {
+  d <- interaction_data()
+  run <- function(model, ...)
+    rmedsem(lavaan::sem(model, data = d), indep = "X", med = "M", dep = "Y",
+            standardized = FALSE, inference = c("sobel", "delta"), ...)
+  model <- "M ~ X + Z + X:Z\nY ~ M + X + Z"
+  expect_warning(out <- run(model), "'X:Z'. The reported effects hold only where 'Z' is 0")
+  # reference: predictions of regressions at Z = 0
+  fit.m <- lm(M ~ X * Z, d)
+  a0 <- diff(predict(fit.m, data.frame(X = 0:1, Z = 0)))
+  b <- coef(lm(Y ~ M + X + Z, d))[["M"]]
+  expect_equal(coef(out)[["indirect"]], unname(a0 * b), tolerance = 1e-5)
+  # no warning if the interaction is analysed
+  expect_no_warning(run(model, moderator = "Z"))
+  expect_no_warning(rmedsem(lavaan::sem("M ~ X + Z + X:Z\nY ~ M + X + Z + X:Z", data = d),
+                            indep = "X:Z", med = "M", dep = "Y", standardized = FALSE))
+  # products named XZ, powers and interactions of M
+  expect_warning(run("M ~ X + Z + XZ\nY ~ M + X + Z"), "'XZ'")
+  expect_warning(run("M ~ X + X:X\nY ~ M + X"), "only where 'X' is 0")
+  expect_warning(run("M ~ X + Z\nY ~ M + X + Z + M:Z"), "'M:Z'")
+})
+
+test_that("interactions of other variables are not reported as ignored", {
+  p <- data.frame(lhs = c("M", "M", "M", "Y", "Y", "Y"),
+                  rhs = c("X", "Z:V", "XZ", "M", "X", "X:Z"))
+  f <- function(used = character(0), vars = c("X", "M", "Y", "Z", "V"))
+    ignored_interactions(p, vars, used, "X", "M", "Y")
+  expect_identical(f(), c(XZ = "'Z'", "X:Z" = "'Z'"))
+  expect_length(f(used = c("XZ", "X:Z")), 0)
+  # 'XZ' is an ordinary name if there is no variable Z
+  expect_named(f(vars = c("X", "M", "Y")), "X:Z")
+})
+
+test_that("a warning is given for a moderator without main effect", {
+  fit <- lavaan::sem("M ~ X + XZ\nY ~ M + X + Z", data = interaction_data())
+  expect_warning(rmedsem(fit, "X", "M", "Y", moderator = "Z"), "not the path.s. 'M ~ Z'")
+})
+
+test_that("the error for a model with only a moderated direct path is correct", {
+  fit <- lavaan::sem("M ~ X + Z\nY ~ M + X + Z + X:Z", data = interaction_data())
+  expect_error(rmedsem(fit, "X", "M", "Y", moderator = "Z"),
+               "with 'X' on 'M'.*with 'M' on 'Y': the indirect effect is not moderated")
+})
+
+test_that("paths from X to Y through a factor with indicator Y are found", {
+  set.seed(2)
+  n <- 500
+  x <- rnorm(n)
+  m <- 0.5*x + rnorm(n)
+  f <- 0.6*x + rnorm(n)
+  y <- 0.4*m + 0.2*x + 0.5*f + rnorm(n)
+  d <- data.frame(x, m, y, i1 = f + rnorm(n, 0, 0.4), i2 = f + rnorm(n, 0, 0.4),
+                  i3 = f + rnorm(n, 0, 0.4))
+  fit <- lavaan::sem("F =~ i1 + i2 + i3 + l*y\nF ~ f*x\nm ~ a*x\ny ~ b*m + c*x
+                      total := a*b + c + f*l", data = d)
+  expect_warning(out <- rmedsem(fit, "x", "m", "y", standardized = FALSE), "x -> F -> y")
+  expect_identical(out$other.routes, "x -> F -> y")
+  expect_warning(RIT(out), "other paths")
+  # reference: the missing part is the path through F, and the total effect of
+  # the model is that of a regression of y on x
+  pe <- lavaan::parameterEstimates(fit)
+  total <- pe$est[pe$lhs == "total"]
+  expect_equal(total, coef(lm(y ~ x))[["x"]], tolerance = 0.05)
+  expect_equal(total - out$total.effect[["coef"]],
+               prod(pe$est[pe$label %in% c("f", "l")]), tolerance = 1e-8)
+  # a loading fixed at zero is no path
+  fit0 <- lavaan::sem("F =~ i1 + i2 + i3 + 0*y\nF ~ x\nm ~ x\ny ~ m + x", data = d)
+  expect_length(rmedsem(fit0, "x", "m", "y")$other.routes, 0)
+})
+
+test_that("long lists of other paths are shortened in messages", {
+  expect_identical(format_routes(c("a", "b")), "a, b")
+  expect_identical(format_routes(letters[1:7]), "a, b, c, d, e and 2 more")
+})
+
+test_that("the total effect has the p-value of lavaan's defined parameter", {
+  fit <- lavaan::sem("read ~ a*math\nscience ~ b*read + c*math\ntotal := a*b + c",
+                     data = rmedsem::hsbdemo[1:25, ])
+  out <- rmedsem(fit, "math", "read", "science", standardized = FALSE,
+                 inference = c("sobel", "delta"))
+  pe <- lavaan::parameterEstimates(fit)
+  expect_equal(out$total.effect[["pval"]], pe$pvalue[pe$lhs == "total"], tolerance = 1e-5)
+  s <- summary(out)$effects
+  expect_equal(s$pval[s$effect == "total"], out$total.effect[["pval"]])
+})

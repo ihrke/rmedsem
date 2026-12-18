@@ -58,7 +58,7 @@ test_that("summary.rmedsem returns a summary object", {
   expect_equal(s$effects$method[1:3], c("sobel", "delta", "montc"))
   expect_equal(s$effects$estimate[4], unname(out$direct.effect["coef"]))
   expect_equal(s$effects$pval[1], unname(out$sobel["pval"]))
-  expect_true(is.na(s$effects$pval[5]))
+  expect_equal(s$effects$pval[5], out$total.effect[["pval"]])
   expect_equal(s$mediation, list(bk = "partial", zlc = "complementary"))
   expect_equal(s$zlc.method, "montc")
   expect_equal(unname(s$effect.size["RIT"]), RIT(out))

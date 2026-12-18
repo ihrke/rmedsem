@@ -35,7 +35,8 @@ med_structure.PlsModel <- function(mod, ...){
   model.rows <- tab$op %in% c("=~", "~", "~~")
   list(package="plssem",
        vars=unique(c(tab$lhs[model.rows], tab$rhs[model.rows])),
-       paths=tab[tab$op == "~", c("lhs", "rhs")])
+       paths=tab[tab$op == "~", c("lhs", "rhs")],
+       indicators=indicator_paths(tab))
 }
 
 #' @rdname rmedsem-backends

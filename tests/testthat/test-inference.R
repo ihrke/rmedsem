@@ -123,7 +123,7 @@ test_that("invalid inference arguments give informative errors", {
   run <- function(...) rmedsem(mod, indep = "math", med = "read", dep = "science", ...)
   expect_error(run(inference = "foo"), "built-in methods")
   expect_error(run(inference = list(function(...) 1)), "must be named")
-  expect_error(run(inference = c("delta", "montc")), "requires the Sobel test")
+  expect_error(run(inference = c("delta", "montc"), approach = "bk"), "requires the Sobel test")
   expect_error(run(inference = "boot", approach = "zlc"), "requires bootstrap draws")
   expect_error(run(inference = "bayes", approach = "zlc"), "requires posterior draws")
   expect_error(run(inference = list("sobel", sobel = med_test_delta)), "different names")
@@ -275,7 +275,7 @@ test_that("all Monte-Carlo results of one analysis use the same draws", {
                                               theta = theta))
   expect_equal(out$total.effect,
                med_test_montecarlo(eff$total, est, level = 0.95,
-                                   theta = theta)[c("coef", "se", "lower", "upper")])
+                                   theta = theta)[c("coef", "se", "pval", "lower", "upper")])
 })
 
 test_that("med_test_montecarlo() checks theta", {
@@ -478,4 +478,16 @@ test_that("named numbers can be used as arguments", {
                    mcreps = c(n = 5000)),
                run())
   expect_error(run(p.threshold = 1e-17), "too small")
+})
+
+test_that("without the Sobel test, only the Zhao, Lynch & Chen approach is the default", {
+  fit <- lavaan::sem("read ~ math\nscience ~ read + math", data = rmedsem::hsbdemo)
+  out <- rmedsem(fit, "math", "read", "science", inference = "delta")
+  expect_identical(out$med.approach, "zlc")
+  # also if arguments are dropped
+  expect_warning(out <- rmedsem(fit, "math", "read", "science", inference = "delta", foo = 1),
+                 "'foo'")
+  expect_identical(out$med.approach, "zlc")
+  expect_error(rmedsem(fit, "math", "read", "science", approach = c("bk", "zlc"),
+                       inference = "delta"), "requires the Sobel test")
 })

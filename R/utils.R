@@ -288,6 +288,93 @@ check_feedback <- function(paths, indep, dep){
 }
 
 
+#' Interaction terms that the reported effects do not take into account
+#'
+#' Predictors of M that contain X, and predictors of Y that contain X or M, in
+#' addition to another variable (`X:Z`, or `XZ` and `ZX` if `Z` is a variable
+#' of the model) or as a power (`X:X`).
+#' @param paths data frame of regression paths with columns `lhs` and `rhs`
+#' @param vars names of all variables in the model
+#' @param used terms that are part of the analysis (moderation paths)
+#' @param indep,med,dep names of X, M and Y
+#' @return a named character vector: names are the terms, values the variables
+#'   that must be zero for the reported effects to hold
+#' @noRd
+ignored_interactions <- function(paths, vars, used, indep, med, dep){
+  found <- character(0)
+  search <- function(lhs, base) {
+    parts <- strsplit(base, ":", fixed=TRUE)[[1]]
+    for (term in setdiff(paths$rhs[paths$lhs == lhs], c(used, indep, med, names(found)))) {
+      rest <- strsplit(term, ":", fixed=TRUE)[[1]]
+      if (length(rest) > 1) {
+        if (!all(parts %in% rest))
+          next
+        rest <- rest[-match(parts, rest)]
+      } else {
+        rest <- vars[term == paste0(vars, base) | term == paste0(base, vars)]
+      }
+      if (length(rest) > 0)
+        found[[term]] <<- paste(sprintf("'%s'", unique(rest)), collapse=" and ")
+    }
+  }
+  search(med, indep)
+  search(dep, indep)
+  search(dep, med)
+  found
+}
+
+#' Warn about interaction terms that are not taken into account
+#' @param paths,vars,indep,med,dep see `ignored_interactions()`
+#' @param analysed the result of `mediation_paths()`
+#' @param moderator `NULL` or the name of the moderator
+#' @return `NULL` (invisibly)
+#' @noRd
+check_ignored_interactions <- function(paths, vars, analysed, indep, med, dep, moderator){
+  # X:M has its own warning, see has_xm_interaction()
+  used <- c(analysed$rhs, mod_c(indep, med), mod_c(med, indep))
+  ign <- ignored_interactions(paths, vars, used, indep, med, dep)
+  if (length(ign) > 0)
+    warning(sprintf(paste0("The model has interaction term(s) that are not taken into account: ",
+                           "%s. The reported effects hold only where %s is 0%s."),
+                    paste(sprintf("'%s'", names(ign)), collapse=", "),
+                    paste(unique(ign), collapse=" and "),
+                    if (is.null(moderator)) " (see argument 'moderator')" else ""),
+            call.=FALSE)
+  invisible(NULL)
+}
+
+#' Warn if an interaction with the moderator is in the model without the
+#' moderator itself
+#' @param paths data frame of regression paths with columns `lhs` and `rhs`
+#' @param analysed the result of `mediation_paths()`
+#' @param moderator the name of the moderator
+#' @return `NULL` (invisibly)
+#' @noRd
+check_moderator_main <- function(paths, analysed, moderator){
+  int <- analysed[analysed$role %in% c("a3", "b3", "c3") & analysed$exists, ]
+  miss <- setdiff(int$lhs, paths$lhs[paths$rhs == moderator])
+  if (length(miss) > 0)
+    warning(sprintf(paste0("The model has an interaction with the moderator '%s' on %s, but not ",
+                           "the path(s) %s. The moderation effects can then be biased."),
+                    moderator, paste(sprintf("'%s'", miss), collapse=" and "),
+                    paste(sprintf("'%s ~ %s'", miss, moderator), collapse=", ")),
+            call.=FALSE)
+  invisible(NULL)
+}
+
+#' Names of the other paths from X to Y, for messages
+#' @param routes the result of `other_routes()`
+#' @param max largest number of paths to name
+#' @return a string
+#' @noRd
+format_routes <- function(routes, max=5){
+  txt <- paste(utils::head(routes, max), collapse=", ")
+  if (length(routes) > max)
+    txt <- sprintf("%s and %d more", txt, length(routes) - max)
+  txt
+}
+
+
 #' Whether the model has an interaction of X and M on Y
 #' @param paths data frame of regression paths with columns `lhs` and `rhs`
 #' @param indep,med,dep names of X, M and Y

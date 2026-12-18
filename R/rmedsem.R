@@ -357,6 +357,7 @@ rmedsem <- function(mod, indep, med, dep,
                     standardized = NULL, mcreps = 5000, ci.two.tailed = 0.95,
                     moderator = NULL, inference = NULL, primary = NULL, hdi = FALSE,
                     seed = NULL, ...){
+  default.approach <- missing(approach)
   validate_rmedsem_args(indep, med, dep, approach, p.threshold, effect.size)
   if (is.null(standardized))
     standardized <- is.null(moderator)
@@ -370,8 +371,9 @@ rmedsem <- function(mod, indep, med, dep,
     # argument of an extractor (e.g. nboot and nbootstrap)
     dots <- list(...)
     return(do.call(rmedsem, c(
-      list(mod=mod, indep=indep, med=med, dep=dep, approach=approach,
-           p.threshold=p.threshold, effect.size=effect.size, standardized=standardized,
+      list(mod=mod, indep=indep, med=med, dep=dep),
+      if (!default.approach) list(approach=approach),
+      list(p.threshold=p.threshold, effect.size=effect.size, standardized=standardized,
            mcreps=mcreps, ci.two.tailed=ci.two.tailed, moderator=moderator,
            inference=inference, primary=primary, hdi=hdi, seed=seed),
       dots[!names(dots) %in% unused]), quote=TRUE))
@@ -407,20 +409,27 @@ rmedsem <- function(mod, indep, med, dep,
                            "observed scale."),
                     paste(sprintf("'%s'", ordered), collapse=", ")), call.=FALSE)
   # paths fixed at zero do not contribute to any effect
-  active <- struct$paths[!(struct$paths$zero %in% TRUE), ]
-  check_feedback(active, indep, dep)
+  active <- struct$paths
+  if (!is.null(active$zero))
+    active <- active[!(active$zero %in% TRUE), ]
+  # X can also affect Y through a factor that Y or M is an indicator of
+  directed <- rbind(active[, c("lhs", "rhs")], struct$indicators[, c("lhs", "rhs")])
+  check_feedback(directed, indep, dep)
   if (has_xm_interaction(active, indep, med, dep))
     warning(sprintf(paste0("The model has an interaction of '%s' and '%s' on '%s'. The ",
                            "effects then depend on the values of '%s' and '%s'; the ",
                            "reported effects ignore the interaction."),
                     indep, med, dep, indep, med), call.=FALSE)
-  routes <- other_routes(active, indep, med, dep)
+  check_ignored_interactions(active, struct$vars, paths, indep, med, dep, moderator)
+  if (!is.null(moderator))
+    check_moderator_main(active, paths, moderator)
+  routes <- other_routes(directed, indep, med, dep)
   if (length(routes) > 0)
     warning(sprintf(paste0("The model has other directed paths from '%s' to '%s' (%s). ",
                            "The reported total effect is a * b + c for the mediator '%s' ",
                            "only, not the total effect of '%s' on '%s', and RIT is not ",
                            "interpreted."),
-                    indep, dep, paste(routes, collapse=", "), med, indep, dep),
+                    indep, dep, format_routes(routes), med, indep, dep),
             call.=FALSE)
 
   # estimates and draws
@@ -456,6 +465,8 @@ rmedsem <- function(mod, indep, med, dep,
   # no classification for posterior summaries (Bayesian models or methods)
   if (bayes || identical(attr(methods[[zlc.method]], "framework"), "bayesian"))
     approach <- character(0)
+  if (default.approach && !"sobel" %in% names(methods))
+    approach <- setdiff(approach, "bk")
   if ("bk" %in% approach && !"sobel" %in% names(methods))
     stop("The Baron and Kenny approach ('bk') requires the Sobel test ('sobel') ",
          "in 'inference'.", call.=FALSE)
@@ -489,7 +500,7 @@ rmedsem <- function(mod, indep, med, dep,
     direct <- c(direct[c("coef", "se")], pval=est$pvalue[["c"]], direct[c("lower", "upper")])
   }
   total <- if (bayes) keep(etest(effects$total), c("coef", "se", "lower", "upper"))
-           else etest(effects$total)[c("coef", "se", "lower", "upper")]
+           else etest(effects$total)[c("coef", "se", "pval", "lower", "upper")]
 
   res <- list(package=struct$package, standardized=est$standardized,
               nobs=med_nobs(mod), ci.level=level,
@@ -585,8 +596,9 @@ mediation_paths <- function(struct, indep, med, dep, moderator){
   }
   if (!is.null(moderator) && !any(paths$exists[paths$role %in% c("a3", "b3")]))
     stop(sprintf(paste0("The model contains no interaction term of moderator '%s' ",
-                        "with '%s' or '%s' (e.g., '%s:%s')."),
-                 moderator, indep, med, moderator, indep), call.=FALSE)
+                        "with '%s' on '%s' (e.g., '%s ~ %s:%s') or with '%s' on '%s': ",
+                        "the indirect effect is not moderated."),
+                 moderator, indep, med, med, moderator, indep, med, dep), call.=FALSE)
   paths
 }
 
@@ -662,8 +674,10 @@ path_estimates <- function(mod, paths, standardized, ...){
 #' @noRd
 check_free_paths <- function(fixed){
   if (nrow(fixed) > 0)
-    stop(sprintf(paste0("The path(s) %s are fixed in the model. rmedsem() requires the ",
-                        "paths of the mediation model to be freely estimated."),
+    stop(sprintf(paste0("The path(s) %s are fixed in the model or have a standard error of ",
+                        "zero. rmedsem() requires the paths of the mediation model to be ",
+                        "freely estimated. If they are, the standard errors may be too ",
+                        "small to be computed: rescale variables with very different scales."),
                  paste(sprintf("'%s ~ %s'", fixed$lhs, fixed$rhs), collapse=", ")),
          call.=FALSE)
   invisible(NULL)
