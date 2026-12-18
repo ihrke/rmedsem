@@ -13,16 +13,16 @@ See NEWS.md for details.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 0 notes
+0 errors | 0 warnings | 1 note
+
+* Examples with CPU or elapsed time > 5s: `rmedsem`. The examples that take
+  this long are in `\donttest{}`; they fit models with the suggested packages
+  (most of the time is used by the Bayesian model fitted with 'blavaan').
 
 ## Test environments
 
-* local Ubuntu 25.04, R 4.5.3 (`R CMD check --as-cran`, also with
-  `_R_CHECK_DEPENDS_ONLY_=true`)
-* GitHub Actions: Ubuntu (R release, R devel), macOS (R release),
-  Windows (R release)
-* win-builder (R devel)
-* macOS builder (R release)
+* local Ubuntu 25.04, R 4.5.3 (`R CMD check --as-cran --run-donttest`, and
+  `R CMD check` with `_R_CHECK_DEPENDS_ONLY_=true`)
 
 ## Reverse dependencies
 
