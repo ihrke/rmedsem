@@ -32,7 +32,7 @@ check_csem_args <- function(nbootstrap, seed){
 #' @rdname rmedsem-backends
 #' @export
 med_structure.cSEMResults <- function(mod, ...){
-  structural <- mod$Information$Model$structural
+  structural <- internal_element(mod, c("Information", "Model", "structural"), "cSEM")
   path.idx <- which(structural == 1, arr.ind = TRUE)
   rhs <- colnames(structural)[path.idx[, 2]]
   # cSEM names interaction terms X.W; rmedsem uses X:W
@@ -76,7 +76,8 @@ med_prepare.cSEMResults <- function(mod, nbootstrap = 1000, seed = NULL, ...){
 csem_resampled <- function(mod, paths, ...){
   if (!inherits(mod, "cSEMResults_resampled"))
     mod <- med_prepare(mod, ...)
-  draws <- mod$Estimates$Estimates_resample$Estimates1$Path_estimates$Resampled
+  draws <- internal_element(mod, c("Estimates", "Estimates_resample", "Estimates1",
+                                   "Path_estimates", "Resampled"), "cSEM")
   draws[, csem_names(paths), drop=FALSE]
 }
 
@@ -85,7 +86,7 @@ csem_resampled <- function(mod, paths, ...){
 med_estimates.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
   if (!inherits(mod, "cSEMResults_resampled"))
     mod <- med_prepare(mod, ...)
-  tab <- cSEM::summarize(mod)$Estimates$Path_estimates
+  tab <- internal_element(cSEM::summarize(mod), c("Estimates", "Path_estimates"), "cSEM")
   rows <- match(csem_names(paths), tab$Name)
   # see https://github.com/FloSchuberth/cSEM/issues/542 for the
   # variance-covariance matrix of the path estimates based on bootstrapping
@@ -101,7 +102,8 @@ med_draws.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
   if (!inherits(mod, "cSEMResults_resampled"))
     mod <- med_prepare(mod, ...)
   # inadmissible bootstrap samples are dropped by cSEM
-  runs <- mod$Information$Information_resample$Number_of_runs
+  runs <- internal_element(mod, c("Information", "Information_resample", "Number_of_runs"),
+                           "cSEM", optional=TRUE)
   draws <- csem_resampled(mod, paths)
   draws_matrix(draws, "bootstrap", requested=if (is.null(runs)) nrow(draws) else runs)
 }
@@ -109,4 +111,4 @@ med_draws.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
 #' @rdname rmedsem-backends
 #' @export
 med_nobs.cSEMResults <- function(mod)
-  nrow(mod$Information$Data)
+  nrow(internal_element(mod, c("Information", "Data"), "cSEM"))

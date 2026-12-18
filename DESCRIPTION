@@ -33,7 +33,9 @@ Imports:
     lavaan,
     mvtnorm,
     ggplot2,
-    stats
+    methods,
+    stats,
+    utils
 URL: https://github.com/ihrke/rmedsem, https://ihrke.github.io/rmedsem/
 BugReports: https://github.com/ihrke/rmedsem/issues
 Depends:

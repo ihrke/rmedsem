@@ -178,12 +178,43 @@ test_that("smaller argument checks", {
   fit <- mock_fit()
   expect_error(med_estimates(structure(list(), class = "foo"), data.frame()),
                "no med_estimates\\(\\) method for objects of class 'foo'")
-  expect_warning(rmedsem(fit, indep = "X", med = "M", dep = "Y", seed = 1),
-                 "'seed' are not used for models of class 'mockfit'")
+  expect_warning(rmedsem(fit, indep = "X", med = "M", dep = "Y", nbootstrap = 50),
+                 "'nbootstrap' are not used for models of class 'mockfit'")
   expect_warning(rmedsem(fit, indep = "X", med = "M", dep = "Y", hdi = TRUE),
                  "'hdi' is only used")
   out <- rmedsem(fit, indep = "X", med = "M", dep = "Y")
   expect_error(print(out, digits = 100), "between 1 and 15")
   expect_error(print(out, indent = 1000), "between 0 and 40")
   expect_error(print(summary(out), digits = 16), "between 1 and 15")
+})
+
+test_that("'seed' makes simulations reproducible and leaves the RNG state alone", {
+  run <- function(...) rmedsem(mock_fit(), indep = "X", med = "M", dep = "Y", ...)
+  set.seed(99)
+  state <- .Random.seed
+  a <- run(seed = 1)
+  expect_identical(.Random.seed, state)
+  b <- run(seed = 1)
+  expect_identical(a$montc, b$montc)
+  expect_identical(a$total.effect, b$total.effect)
+  expect_false(identical(run(seed = 2)$montc, a$montc))
+  expect_equal(a$seed, 1)
+  # the same as set.seed() before the call
+  set.seed(1)
+  expect_identical(run()$montc, a$montc)
+  expect_null(run()$seed)
+  expect_error(run(seed = -1), "'seed'")
+  expect_error(run(seed = "a"), "'seed'")
+  # user-defined methods
+  f <- function(effect, est, draws, level, ...) med_test_montecarlo(effect, est, draws, level)
+  expect_identical(run(inference = list("sobel", f = f), seed = 3)$f,
+                   run(inference = list("sobel", f = f), seed = 3)$f)
+})
+
+test_that("missing internal elements of other packages give a clear error", {
+  x <- list(a = list(b = 1))
+  expect_equal(internal_element(x, c("a", "b"), "lavaan"), 1)
+  expect_null(internal_element(x, c("a", "z"), "lavaan", optional = TRUE))
+  expect_error(internal_element(x, c("a", "z", "y"), "lavaan"),
+               "no element 'a\\$z\\$y'.*may not be supported")
 })

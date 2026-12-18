@@ -38,11 +38,14 @@ draw). \code{med_effects()} returns a named list of the built-in effects.
 numeric vector named like \code{theta}.
 }
 \description{
+These functions are the developer interface of the package. They are used by
+\code{\link[=rmedsem]{rmedsem()}} and are not needed to run an analysis.
+}
+\details{
 An effect is a function of the path coefficients, together with its
 gradient. Effects are passed to the test functions (see
 \link{rmedsem-inference}).
-}
-\details{
+
 The path coefficients are named by their role in the model: \code{a} (X -> M),
 \code{b} (M -> Y) and \code{c} (X -> Y), and for moderated mediation with moderator
 W, \code{a3} (X:W -> M), \code{b3} (M:W -> Y) and \code{c3} (X:W -> Y). The built-in

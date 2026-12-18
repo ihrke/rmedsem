@@ -7,6 +7,9 @@
 
 #' Effects of a Mediation Model
 #'
+#' These functions are the developer interface of the package. They are used by
+#' [rmedsem()] and are not needed to run an analysis.
+#'
 #' An effect is a function of the path coefficients, together with its
 #' gradient. Effects are passed to the test functions (see
 #' [rmedsem-inference]).

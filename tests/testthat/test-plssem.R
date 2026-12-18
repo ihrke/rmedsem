@@ -264,3 +264,8 @@ test_that("plssem: non-convergence and inadmissible solutions give warnings", {
   fit@status$is.admissible <- FALSE
   expect_warning(med_check(fit), "inadmissible")
 })
+
+test_that("plssem: multilevel models are rejected", {
+  expect_error(med_check(structure(list(), class = "PlsMultilevelModel")),
+               "Multilevel models are not supported")
+})

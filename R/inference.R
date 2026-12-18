@@ -1,5 +1,8 @@
 #' Tests of Effects in Mediation Models
 #'
+#' These functions are the developer interface of the package. They are used by
+#' [rmedsem()] and are not needed to run an analysis.
+#'
 #' Each function tests an effect (e.g. the indirect effect) from the estimated
 #' path coefficients and, where needed, their bootstrap or posterior draws.
 #' All functions share the signature `f(effect, est, draws, level, ...)`, so
@@ -318,7 +321,7 @@ result_fields <- c("package", "standardized", "nobs", "ci.level", "ci.type", "po
                    "primary", "significant",
                    "other.routes", "direct.effect", "total.effect", "med.approach",
                    "med.data", "classification", "moderation", "effect.size", "prior",
-                   "nboot", "nboot.requested", "mcreps", "ndraws")
+                   "nboot", "nboot.requested", "mcreps", "ndraws", "seed")
 
 
 #' Built-in test as a function f(effect, est, draws, level)

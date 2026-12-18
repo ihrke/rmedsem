@@ -276,3 +276,48 @@ check_test_args <- function(est, level, draws = NULL){
          call.=FALSE)
   invisible(NULL)
 }
+
+
+#' Save the state of R's random number generator
+#' @return a function without arguments that restores the state
+#' @noRd
+save_rng <- function(){
+  env <- globalenv()
+  old <- if (exists(".Random.seed", envir=env, inherits=FALSE))
+    get(".Random.seed", envir=env, inherits=FALSE)
+  function() {
+    if (!is.null(old))
+      assign(".Random.seed", old, envir=env)
+    else if (exists(".Random.seed", envir=env, inherits=FALSE))
+      rm(".Random.seed", envir=env)
+    invisible(NULL)
+  }
+}
+
+
+#' Element of an internal structure of another package's model object
+#'
+#' For results that a package provides no accessor function for. All access
+#' to such structures goes through this function, so that a change in the
+#' other package gives a clear error instead of a wrong result.
+#' @param x a list or S4 object
+#' @param path character vector of nested element or slot names
+#' @param package name of the package, for the error message
+#' @param optional logical, return `NULL` instead of an error if missing
+#' @return the element
+#' @noRd
+internal_element <- function(x, path, package, optional=FALSE){
+  for (el in path) {
+    x <- if (isS4(x) && el %in% methods::slotNames(x)) methods::slot(x, el)
+         else if (is.list(x)) x[[el]]
+    if (is.null(x)) {
+      if (optional)
+        return(NULL)
+      stop(sprintf(paste0("The %s model object has no element '%s'. The installed version ",
+                          "of %s (%s) may not be supported by rmedsem."),
+                   package, paste(path, collapse="$"), package,
+                   utils::packageVersion(package)), call.=FALSE)
+    }
+  }
+  x
+}

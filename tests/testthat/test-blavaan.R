@@ -21,6 +21,9 @@ setup_blavaan <- function() {
                                burnin = 500, sample = 1500, seed = 1,
                                bcontrol = list(refresh = 0))
   })
+  # the standardized posterior is computed once for all tests; the regression
+  # test and the prior test pass models without it
+  blav_mod <<- med_prepare(blav_mod)
   blav_mod
 }
 

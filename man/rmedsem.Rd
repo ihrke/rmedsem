@@ -19,6 +19,7 @@ rmedsem(
   inference = NULL,
   primary = NULL,
   hdi = FALSE,
+  seed = NULL,
   ...
 )
 }
@@ -119,8 +120,16 @@ equal-tailed credible intervals; if \code{TRUE}, highest density intervals
 (requires the \pkg{HDInterval} package). Applies to the indirect, direct
 and total effects and to Upsilon.}
 
+\item{seed}{\code{NULL} (default) or a non-negative integer, the seed for the
+simulations done by \code{rmedsem()}: the Monte-Carlo samples, the bootstrap
+of \code{cSEMResults} models and random numbers used by user-defined test
+functions. The state of R's random number generator is restored
+afterwards. If \code{NULL}, results can be reproduced with \code{\link[=set.seed]{set.seed()}}.
+The bootstrap or posterior samples of \code{lavaan}, \code{plssem} and \code{blavaan}
+models are drawn when the model is fitted and need a seed there.}
+
 \item{...}{further arguments passed to the extractor functions, e.g.
-\code{nbootstrap} and \code{seed} for \code{cSEMResults} (see \link{rmedsem-backends})}
+\code{nbootstrap} for \code{cSEMResults} (see \link{rmedsem-backends})}
 }
 \value{
 An object of class \code{rmedsem}, a list with elements
@@ -180,11 +189,13 @@ of each mediation path (from the parameter table).}
 \item{\code{nboot}, \code{mcreps}}{number of (usable) bootstrap and
 Monte-Carlo samples, if used.}
 \item{\code{ndraws}}{number of posterior draws (Bayesian models).}
+\item{\code{seed}}{the argument \code{seed}, if given.}
 \item{\code{nboot.requested}}{number of requested bootstrap samples,
 including failed or inadmissible ones; if fewer than 90\% of them are
 usable, a warning is given.}
 }
-See \link{rmedsem-methods} for functions to print, summarize and extract
+See \code{vignette("methods", package = "rmedsem")} for the statistical methods,
+\link{rmedsem-methods} for functions to print, summarize and extract
 results, \link{effect-sizes} for effect sizes and \code{\link[=plot.rmedsem]{plot.rmedsem()}} for plots.
 }
 \description{

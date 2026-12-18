@@ -8,8 +8,15 @@ the comments of the editor of the Journal of Statistical Software.
 * `rmedsem()` is no longer an S3 generic. It is a single function that runs
   the same steps for all models; the methods `rmedsem.lavaan()`,
   `rmedsem.blavaan()`, `rmedsem.cSEMResults()`, `rmedsem.modsem()`,
-  `rmedsem.PlsModel()` and `rmedsem.default()` were removed. Calls of
-  `rmedsem()` are unchanged.
+  `rmedsem.PlsModel()` and `rmedsem.default()` were removed. Calls with
+  named arguments work as before.
+* The order of the arguments of `rmedsem()` after `effect.size` is now the
+  same for all models: `standardized`, `mcreps`, `ci.two.tailed`,
+  `moderator`, `inference`, `primary`, `hdi`, `seed`. Calls that pass these
+  arguments by position must be changed for `modsem` (`moderator` was
+  first), `cSEM` (`nbootstrap`, `ci.two.tailed`, `seed`), `blavaan`
+  (`ci.two.tailed`, `hdi`) and `plssem` (`mcreps`, `ci.two.tailed`); calls
+  for `lavaan` models are not affected.
 * All results have the single class `"rmedsem"`. The classes
   `rmedsem_lavaan`, `rmedsem_cSEM`, `rmedsem_blavaan`, `rmedsem_modsem` and
   `rmedsem_plssem` and the methods `print.rmedsem_blavaan()` and
@@ -134,7 +141,7 @@ the comments of the editor of the Journal of Statistical Software.
   and the effective sample size was not checked); cSEM and plssem warn for
   non-converged or inadmissible solutions, modsem for non-converged models.
 * Arguments in `...` that no extractor of the model's class uses (e.g.
-  `seed` for a lavaan model) give a warning instead of being silently
+  `nbootstrap` for a lavaan model) give a warning instead of being silently
   ignored, as does `hdi = TRUE` for models without posterior draws. `digits`
   and `indent` of the print methods are bounded, and `med_estimates()` has
   a default method with a clear error.
@@ -205,6 +212,11 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## New features
 
+* New argument `seed` of `rmedsem()` for its own simulations (Monte-Carlo
+  samples and the bootstrap of cSEM models). The state of R's random number
+  generator is restored afterwards, and the seed is stored in the result.
+* Access to internal structures of cSEM and plssem objects is checked, so
+  that a change in these packages gives a clear error.
 * Backends are defined by extractor generics (`?"rmedsem-backends"`):
   `med_structure()` and `med_estimates()` (required), and `med_draws()`,
   `med_check()`, `med_prepare()` and `med_nobs()` (optional). A new

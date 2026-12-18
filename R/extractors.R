@@ -1,5 +1,8 @@
 #' Backends: Extractor Functions for Fitted Models
 #'
+#' These functions are the developer interface of the package. They are used by
+#' [rmedsem()] and are not needed to run an analysis.
+#'
 #' [rmedsem()] works with any fitted model for which the extractor generics
 #' below have methods. These methods are the only code that is specific to an
 #' estimation package; all effects, tests, classifications and effect sizes

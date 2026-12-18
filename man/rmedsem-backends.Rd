@@ -23,6 +23,7 @@
 \alias{med_estimates.modsem}
 \alias{med_nobs.modsem}
 \alias{med_check.PlsModel}
+\alias{med_check.PlsMultilevelModel}
 \alias{med_structure.PlsModel}
 \alias{med_estimates.PlsModel}
 \alias{med_draws.PlsModel}
@@ -84,6 +85,8 @@
 
 \method{med_check}{PlsModel}(mod, ...)
 
+\method{med_check}{PlsMultilevelModel}(mod, ...)
+
 \method{med_structure}{PlsModel}(mod, ...)
 
 \method{med_estimates}{PlsModel}(mod, paths, standardized = TRUE, ...)
@@ -138,6 +141,10 @@ requested}
 See the sections above.
 }
 \description{
+These functions are the developer interface of the package. They are used by
+\code{\link[=rmedsem]{rmedsem()}} and are not needed to run an analysis.
+}
+\details{
 \code{\link[=rmedsem]{rmedsem()}} works with any fitted model for which the extractor generics
 below have methods. These methods are the only code that is specific to an
 estimation package; all effects, tests, classifications and effect sizes

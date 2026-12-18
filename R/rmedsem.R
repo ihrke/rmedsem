@@ -113,8 +113,15 @@ utils::globalVariables(c(
 #'   equal-tailed credible intervals; if `TRUE`, highest density intervals
 #'   (requires the \pkg{HDInterval} package). Applies to the indirect, direct
 #'   and total effects and to Upsilon.
+#' @param seed `NULL` (default) or a non-negative integer, the seed for the
+#'   simulations done by `rmedsem()`: the Monte-Carlo samples, the bootstrap
+#'   of `cSEMResults` models and random numbers used by user-defined test
+#'   functions. The state of R's random number generator is restored
+#'   afterwards. If `NULL`, results can be reproduced with [set.seed()].
+#'   The bootstrap or posterior samples of `lavaan`, `plssem` and `blavaan`
+#'   models are drawn when the model is fitted and need a seed there.
 #' @param ... further arguments passed to the extractor functions, e.g.
-#'   `nbootstrap` and `seed` for `cSEMResults` (see [rmedsem-backends])
+#'   `nbootstrap` for `cSEMResults` (see [rmedsem-backends])
 #'
 #' @return An object of class `rmedsem`, a list with elements
 #' \describe{
@@ -173,11 +180,13 @@ utils::globalVariables(c(
 #'   \item{`nboot`, `mcreps`}{number of (usable) bootstrap and
 #'     Monte-Carlo samples, if used.}
 #'   \item{`ndraws`}{number of posterior draws (Bayesian models).}
+#'   \item{`seed`}{the argument `seed`, if given.}
 #'   \item{`nboot.requested`}{number of requested bootstrap samples,
 #'     including failed or inadmissible ones; if fewer than 90% of them are
 #'     usable, a warning is given.}
 #' }
-#' See [rmedsem-methods] for functions to print, summarize and extract
+#' See `vignette("methods", package = "rmedsem")` for the statistical methods,
+#' [rmedsem-methods] for functions to print, summarize and extract
 #' results, [effect-sizes] for effect sizes and [plot.rmedsem()] for plots.
 #'
 #' @section Variable types:
@@ -344,7 +353,8 @@ rmedsem <- function(mod, indep, med, dep,
                     p.threshold = 0.05,
                     effect.size = c("RIT", "RID", "upsilon"),
                     standardized = NULL, mcreps = 5000, ci.two.tailed = 0.95,
-                    moderator = NULL, inference = NULL, primary = NULL, hdi = FALSE, ...){
+                    moderator = NULL, inference = NULL, primary = NULL, hdi = FALSE,
+                    seed = NULL, ...){
   validate_rmedsem_args(indep, med, dep, approach, p.threshold, effect.size)
   if (is.null(standardized))
     standardized <- is.null(moderator)
@@ -353,6 +363,12 @@ rmedsem <- function(mod, indep, med, dep,
   mcreps <- resolve_mcreps(mcreps)
   check_flag(hdi, "hdi")
   check_dots(mod, names(list(...)))
+  if (!is.null(seed)) {
+    check_count(seed, "seed", min=0, max=.Machine$integer.max)
+    restore <- save_rng()
+    on.exit(restore(), add=TRUE)
+    set.seed(seed)
+  }
   if (!is.null(moderator)) {
     check_string(moderator, "moderator")
     if (standardized)
@@ -392,7 +408,7 @@ rmedsem <- function(mod, indep, med, dep,
             call.=FALSE)
 
   # estimates and draws
-  mod <- med_prepare(mod, ...)
+  mod <- if (is.null(seed)) med_prepare(mod, ...) else med_prepare(mod, seed=seed, ...)
   est <- path_estimates(mod, paths, standardized, ...)
   draws <- path_draws(mod, paths, est$standardized, ...)
   if (identical(attr(draws, "type"), "bootstrap") &&
@@ -511,6 +527,7 @@ rmedsem <- function(mod, indep, med, dep,
     res$mcreps <- mcreps
   if (bayes)
     res$ndraws <- nrow(draws)
+  res$seed <- seed
   class(res) <- "rmedsem"
   res
 }

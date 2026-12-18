@@ -53,6 +53,18 @@ free_index <- function(pt, paths){
   free
 }
 
+#' Standardized bootstrap samples of a lavaan model
+#' @param tab the result of `lavaan::standardizedsolution()`; the samples are
+#'   an attribute whose name depends on the version of lavaan
+#' @return a matrix with one column per row of `tab`, or `NULL`
+#' @noRd
+lavaan_boot_std <- function(tab){
+  draws <- attr(tab, "boot_std")
+  if (is.null(draws))
+    draws <- attr(tab, "boot.std")
+  draws
+}
+
 #' @rdname rmedsem-backends
 #' @export
 med_check.lavaan <- function(mod, ...){
@@ -84,9 +96,7 @@ med_estimates.lavaan <- function(mod, paths, standardized = TRUE, ...){
     # lavaan's standard errors of the standardized solution are the standard
     # deviations (divisor n) of the standardized bootstrap samples; the
     # covariances are taken from the same samples
-    draws <- attr(tab, "boot_std")
-    if (is.null(draws))
-      draws <- attr(tab, "boot.std")
+    draws <- lavaan_boot_std(tab)
     if (!is.null(draws)) {
       rows <- path_rows(tab, paths)
       draws <- draws[stats::complete.cases(draws[, rows, drop=FALSE]), rows, drop=FALSE]
@@ -108,9 +118,7 @@ med_draws.lavaan <- function(mod, paths, standardized = TRUE, ...){
   if (standardized) {
     # the standardized solution of each bootstrap sample (lavaan >= 0.6-13)
     tab <- lavaan::standardizedsolution(mod)
-    draws <- attr(tab, "boot_std")
-    if (is.null(draws))
-      draws <- attr(tab, "boot.std")
+    draws <- lavaan_boot_std(tab)
     if (is.null(draws)) {
       warning("The standardized bootstrap samples are not available in this lavaan ",
               "version; the Monte-Carlo test is used instead.", call.=FALSE)
@@ -194,8 +202,10 @@ med_estimates.blavaan <- function(mod, paths, standardized = TRUE, ...){
 #' @rdname rmedsem-backends
 #' @export
 med_prepare.blavaan <- function(mod, ...){
-  # the standardized posterior is computed once (it is slow)
-  attr(mod, "rmedsem_stdpost") <- blavaan::standardizedposterior(mod)
+  # the standardized posterior is computed once (it is slow); it is also
+  # reused if the user passes a model returned by med_prepare()
+  if (is.null(attr(mod, "rmedsem_stdpost")))
+    attr(mod, "rmedsem_stdpost") <- blavaan::standardizedposterior(mod)
   mod
 }
 

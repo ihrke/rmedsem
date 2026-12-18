@@ -55,14 +55,17 @@ A named numeric vector with elements \code{coef}, \code{se}, \code{zval}, \code{
 \code{pvneg}, \code{ERpos} and \code{ERneg}.
 }
 \description{
+These functions are the developer interface of the package. They are used by
+\code{\link[=rmedsem]{rmedsem()}} and are not needed to run an analysis.
+}
+\details{
 Each function tests an effect (e.g. the indirect effect) from the estimated
 path coefficients and, where needed, their bootstrap or posterior draws.
 All functions share the signature \code{f(effect, est, draws, level, ...)}, so
 that \code{\link[=rmedsem]{rmedsem()}} can use them interchangeably (argument \code{inference}).
 Further methods are added by writing a function with the same signature
 and return value, see section 'User-defined methods'.
-}
-\details{
+
 \describe{
 \item{\code{med_test_sobel()}}{First-order delta method without the
 covariances of the path coefficients. For the indirect effect a * b,
