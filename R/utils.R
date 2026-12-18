@@ -249,6 +249,49 @@ other_routes <- function(paths, indep, med, dep){
 }
 
 
+#' Stop for feedback loops that change the total effect
+#'
+#' With a feedback loop between descendants of X (e.g. Y -> M in addition to
+#' M -> Y), a * b + c is not the total effect. Loops through X itself are no
+#' problem: the effect of setting X to a value does not depend on the paths
+#' into X.
+#' @param paths data frame of regression paths with columns `lhs` and `rhs`
+#' @param indep,dep names of X and Y
+#' @return `NULL` (invisibly); stops if there is such a loop
+#' @noRd
+check_feedback <- function(paths, indep, dep){
+  p <- paths[paths$lhs != indep, ]
+  # all nodes that can be reached from `from` in one or more steps
+  reach <- function(from, to.col, from.col) {
+    found <- character(0)
+    new <- from
+    while (length(new) > 0) {
+      new <- setdiff(p[[to.col]][p[[from.col]] %in% new], found)
+      found <- c(found, unique(new))
+    }
+    found
+  }
+  between <- intersect(reach(indep, "lhs", "rhs"), c(dep, reach(dep, "rhs", "lhs")))
+  loop <- between[vapply(between, \(v) v %in% reach(v, "lhs", "rhs"), logical(1))]
+  if (length(loop) > 0)
+    stop(sprintf(paste0("The model has a feedback loop between %s. Models in which the ",
+                        "effect of '%s' on '%s' passes through a feedback loop are not ",
+                        "supported by rmedsem(), because the total effect is then not ",
+                        "a * b + c."),
+                 paste(sprintf("'%s'", loop), collapse=" and "), indep, dep), call.=FALSE)
+  invisible(NULL)
+}
+
+
+#' Whether the model has an interaction of X and M on Y
+#' @param paths data frame of regression paths with columns `lhs` and `rhs`
+#' @param indep,med,dep names of X, M and Y
+#' @return logical
+#' @noRd
+has_xm_interaction <- function(paths, indep, med, dep)
+  any(c(mod_c(indep, med), mod_c(med, indep)) %in% paths$rhs[paths$lhs == dep])
+
+
 #' Check the arguments of a test function
 #'
 #' @param est estimates: a list with a named numeric `coef` and a square

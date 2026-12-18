@@ -161,7 +161,9 @@ a complete example.
 the estimation package, a string), \code{vars} (character vector with all
 variables in the model) and \code{paths} (a data frame with columns \code{lhs}
 and \code{rhs}, one row per regression path \code{lhs ~ rhs}, and optionally a
-logical column \code{free}, \code{FALSE} for paths fixed to a value), and
+logical columns \code{free}, \code{FALSE} for paths fixed to a value, and \code{zero},
+\code{TRUE} for paths fixed to zero, which are then not followed when the
+model is searched for other paths from X to Y), and
 optionally \code{ordered} (names of ordered categorical variables). It is used to
 check that the mediation paths exist and to resolve the names of
 interaction terms: an interaction of \code{X} and \code{W} may be called \code{X:W},

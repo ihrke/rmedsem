@@ -15,15 +15,20 @@ check_lavaan_groups <- function(mod){
 #' Variables and regression paths of a lavaan or blavaan model
 #' @param mod a fitted `lavaan` or `blavaan` model
 #' @param package the name of the package
-#' @return see `med_structure()`
+#' @return see `med_structure()`. Paths fixed by a constraint (`a == 0.5`) have
+#'   a free index but a standard error of zero; they are reported as fixed.
 #' @noRd
 lavaan_structure <- function(mod, package){
   pt <- lavaan::parTable(mod)
   model.rows <- pt$op %in% c("=~", "~", "~~")
+  reg <- pt[pt$op == "~", ]
+  free <- reg$free > 0
+  if (!is.null(reg$se))
+    free <- free & !(reg$se %in% 0)
   list(package=package,
        vars=unique(c(pt$lhs[model.rows], pt$rhs[model.rows])),
-       paths=data.frame(lhs=pt$lhs[pt$op == "~"], rhs=pt$rhs[pt$op == "~"],
-                        free=pt$free[pt$op == "~"] > 0),
+       paths=data.frame(lhs=reg$lhs, rhs=reg$rhs, free=free,
+                        zero=!free & abs(reg$est) < 1e-8),
        ordered=lavaan::lavNames(mod, "ov.ord"))
 }
 

@@ -386,3 +386,50 @@ test_that("ordered mediators or outcomes give a warning", {
   fit <- lavaan::sem("read ~ math\n sci3 ~ read + math", data = d, ordered = "sci3")
   expect_warning(rmedsem(fit, "math", "read", "sci3"), "'sci3' are ordered")
 })
+
+
+# --- feedback loops, constraints and interactions of X and M ---
+
+test_that("feedback loops after X are rejected, loops through X are not", {
+  p <- function(lhs, rhs) data.frame(lhs = c("M", "Y", "Y", lhs), rhs = c("X", "M", "X", rhs))
+  expect_error(check_feedback(p("M", "Y"), "X", "Y"), "feedback loop between 'M' and 'Y'")
+  expect_error(check_feedback(p(c("W", "M"), c("M", "W")), "X", "Y"), "feedback loop")
+  expect_no_error(check_feedback(p(NULL, NULL), "X", "Y"))
+  # into X, not affected by X, and without an effect on Y
+  expect_no_error(check_feedback(p("X", "M"), "X", "Y"))
+  expect_no_error(check_feedback(p(c("W", "V", "M"), c("V", "W", "W")), "X", "Y"))
+  expect_no_error(check_feedback(p(c("W", "V", "W"), c("V", "W", "Y")), "X", "Y"))
+
+  set.seed(1)
+  e <- matrix(rnorm(500 * 5), ncol = 5)
+  d <- data.frame(x = e[, 1], z1 = e[, 2], z2 = e[, 3])
+  d$m <- (0.5 * d$x + d$z1 + e[, 4] + 0.4 * (0.3 * d$x + d$z2 + e[, 5])) / (1 - 0.4 * 0.4)
+  d$y <- 0.4 * d$m + 0.3 * d$x + d$z2 + e[, 5]
+  fit <- lavaan::sem("m ~ x + z1 + y\n y ~ x + z2 + m", data = d)
+  expect_error(rmedsem(fit, "x", "m", "y"), "feedback loop")
+  # a loop path fixed at zero is no loop
+  fit <- lavaan::sem("m ~ x + z1 + 0*y\n y ~ x + z2 + m", data = d)
+  expect_no_error(rmedsem(fit, "x", "m", "y"))
+})
+
+test_that("paths fixed by a constraint are rejected for both scales", {
+  fit <- lavaan::sem("read ~ a * math\n science ~ read + math\n a == 0.5",
+                     data = rmedsem::hsbdemo)
+  for (std in c(TRUE, FALSE))
+    expect_error(rmedsem(fit, "math", "read", "science", standardized = std),
+                 "'read ~ math' are fixed")
+})
+
+test_that("paths fixed at zero are not other paths from X to Y", {
+  fit <- lavaan::sem("read ~ math + write\n science ~ read + math + write\n write ~ 0*math",
+                     data = rmedsem::hsbdemo)
+  expect_no_warning(out <- rmedsem(fit, "math", "read", "science"))
+  expect_length(out$other.routes, 0)
+})
+
+test_that("an interaction of X and M gives a warning", {
+  d <- as.data.frame(scale(rmedsem::hsbdemo[c("math", "read", "science")]))
+  fit <- lavaan::sem("read ~ math\n science ~ read + math + math:read", data = d)
+  expect_warning(rmedsem(fit, "math", "read", "science"),
+                 "interaction of 'math' and 'read' on 'science'")
+})

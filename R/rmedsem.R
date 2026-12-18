@@ -399,7 +399,15 @@ rmedsem <- function(mod, indep, med, dep,
                            "effects on their latent response variables, not on the ",
                            "observed scale."),
                     paste(sprintf("'%s'", ordered), collapse=", ")), call.=FALSE)
-  routes <- other_routes(struct$paths, indep, med, dep)
+  # paths fixed at zero do not contribute to any effect
+  active <- struct$paths[!(struct$paths$zero %in% TRUE), ]
+  check_feedback(active, indep, dep)
+  if (has_xm_interaction(active, indep, med, dep))
+    warning(sprintf(paste0("The model has an interaction of '%s' and '%s' on '%s'. The ",
+                           "effects then depend on the values of '%s' and '%s'; the ",
+                           "reported effects ignore the interaction."),
+                    indep, med, dep, indep, med), call.=FALSE)
+  routes <- other_routes(active, indep, med, dep)
   if (length(routes) > 0)
     warning(sprintf(paste0("The model has other directed paths from '%s' to '%s' (%s). ",
                            "The reported total effect is a * b + c for the mediator '%s' ",
