@@ -213,6 +213,8 @@ Upsilon.rmedsem <- function(res, adjusted=TRUE, ...) {
 #'   \item{`effect.size.problems`}{a named character vector with an entry for
 #'     each of `RIT` and `RID` that should not be interpreted (see
 #'     [effect-sizes]), describing the reason; empty if there is none.}
+#'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
+#'     X -> M -> Y, which the total effect does not contain (at most 100).}
 #' }
 #'
 #' `coef()` returns a named numeric vector with elements `indirect`,

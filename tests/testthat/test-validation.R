@@ -342,3 +342,16 @@ test_that("mediated moderation: products with their own scale give a warning", {
   r <- std_at_zero(d)
   expect_equal(coef(out)[["indirect"]], r[["a3"]] * r[["b"]], tolerance = 0.01)
 })
+
+test_that("many mediators in sequence do not enumerate all paths", {
+  v <- c("X", paste0("M", 1:25), "Y")
+  i <- which(lower.tri(diag(length(v))), arr.ind = TRUE)
+  p <- data.frame(lhs = v[i[, 1]], rhs = v[i[, 2]])
+  expect_lt(system.time(r <- other_routes(p, "X", "M1", "Y"))[["elapsed"]], 5)
+  expect_length(r, 100)
+  expect_match(format_routes(r), "and more than 95 more")
+  # complete if there are few
+  r <- other_routes(p[p$lhs %in% v[c(2:4, 27)] & p$rhs %in% v[1:4], ], "X", "M1", "Y")
+  expect_length(r, 2^3 - 2)
+  expect_null(attr(r, "truncated"))
+})

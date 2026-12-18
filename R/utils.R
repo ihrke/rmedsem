@@ -235,22 +235,34 @@ get_correct_intterm <- function(x, parTable, error=TRUE, return_err=NULL, lhs=NU
 #' @param paths data frame of regression paths with columns `lhs` (outcome)
 #'   and `rhs` (predictor), as returned by `med_structure()`
 #' @param indep,med,dep names of X, M and Y
-#' @return character vector of the other paths, e.g. `"X -> W -> Y"`
+#' @param max largest number of paths that are listed; their number grows
+#'   exponentially with the number of mediators
+#' @return character vector of the other paths, e.g. `"X -> W -> Y"`, with
+#'   attribute `truncated` (`TRUE`) if there are more than `max`
 #' @noRd
-other_routes <- function(paths, indep, med, dep){
+other_routes <- function(paths, indep, med, dep, max=100){
+  # only variables that lead to Y
+  keep <- dep
+  while (length(new <- setdiff(paths$rhs[paths$lhs %in% keep], keep)) > 0)
+    keep <- c(keep, new)
+  paths <- paths[paths$lhs %in% keep, ]
   succ <- split(paths$lhs, paths$rhs)
+  known <- c(paste(indep, dep, sep=" -> "), paste(indep, med, dep, sep=" -> "))
   routes <- character(0)
   walk <- function(node, visited){
+    if (length(routes) > max)
+      return(invisible(NULL))
     if (node == dep) {
-      routes <<- c(routes, paste(visited, collapse=" -> "))
+      routes <<- union(routes, setdiff(paste(visited, collapse=" -> "), known))
       return(invisible(NULL))
     }
     for (nxt in setdiff(succ[[node]], visited))
       walk(nxt, c(visited, nxt))
   }
   walk(indep, indep)
-  setdiff(routes, c(paste(indep, dep, sep=" -> "),
-                    paste(indep, med, dep, sep=" -> ")))
+  if (length(routes) > max)
+    routes <- structure(routes[seq_len(max)], truncated=TRUE)
+  routes
 }
 
 
@@ -370,9 +382,19 @@ check_moderator_main <- function(paths, analysed, moderator){
 format_routes <- function(routes, max=5){
   txt <- paste(utils::head(routes, max), collapse=", ")
   if (length(routes) > max)
-    txt <- sprintf("%s and %d more", txt, length(routes) - max)
+    txt <- sprintf("%s and %s%d more", txt,
+                   if (isTRUE(attr(routes, "truncated"))) "more than " else "",
+                   length(routes) - max)
   txt
 }
+
+
+#' Possible names of the interaction of X and M
+#' @param indep,med names of X and M
+#' @return character vector
+#' @noRd
+xm_terms <- function(indep, med)
+  c(mod_c(indep, med), mod_c(med, indep), paste0(indep, med), paste0(med, indep))
 
 
 #' Whether the model has an interaction of X and M on Y

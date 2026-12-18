@@ -83,7 +83,7 @@ utils::globalVariables(c(
 #'     `total.effect` has `pvpos` and `pvneg` instead of `pval`).}
 #'   \item{`other.routes`}{directed paths from X to Y other than X -> Y and
 #'     X -> M -> Y. If there are any, `total.effect` contains only the mediator
-#'     M, and RIT is not interpreted.}
+#'     M, and RIT is not interpreted. At most 100 are listed.}
 #'   \item{`med.approach`, `med.data`, `classification`}{the approaches, the
 #'     coefficients and p-values of the paths (`moi`: X -> M, `dom`: M -> Y,
 #'     `doi`: X -> Y) with the threshold `sig_thresh`, and the type of mediation
