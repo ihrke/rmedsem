@@ -153,7 +153,7 @@ For Bayesian models, all intervals come from the posterior draws.
 |:------------|:-----------|:-------------------|
 | `RIT()` | a b / (a b + c) | a b and c have opposite signs, the standardized total effect is below 0.2, or there are other paths from X to Y |
 | `RID()` | \|a b\| / \|c\| | c is not significant |
-| `Upsilon()` | $a^2 b^2$ from standardized coefficients | |
+| `Upsilon()` | $a^2 b^2$ from standardized coefficients | the adjusted version is negative |
 
 - **RIT** is the proportion of the total effect that is mediated. With opposite signs it
   is not a proportion, and for a small total effect it is unstable.
@@ -175,7 +175,16 @@ coded 0 and 1, unstandardized effects are differences between the two groups.
 With a moderator, the default is `standardized = FALSE`. Standardized moderation effects
 are changes per standard deviation of W only if the interaction is a term `X:W` of the
 model. If the product is a variable of its own, such as a column `XW` of the data, it is
-standardized with its own standard deviation, and `rmedsem()` gives a warning.
+standardized with its own standard deviation, and `rmedsem()` gives a warning. The same
+applies to mediated moderation, where X itself is an interaction.
+
+Standardized effects are also those at w = 0. For models with a term `X:W`,
+`lavaan::standardizedSolution()` instead gives the path of X at the mean of W, so its
+values differ from those of `rmedsem()` if W is not centered.
+
+If M is moderated (`M:W`), **lavaan** standardizes Y with a model-implied standard
+deviation that can differ from the one in the data. Prefer unstandardized effects for
+such models.
 
 ## Bayesian models
 
@@ -210,7 +219,8 @@ If only one of a and b is moderated, the change equals the index of moderated me
 (Hayes, 2015). An observed moderator should be coded so that 0 is a meaningful value, for
 example centered. The article
 [Moderated mediation](https://ihrke.github.io/rmedsem/articles/moderated_mediation.html)
-explains these quantities with an example.
+explains these quantities with examples and shows how to obtain the effects at other values
+of W.
 
 ## Models that are not supported
 
@@ -250,6 +260,7 @@ without `rmedsem` (file `tests/testthat/test-validation.R` of the source package
 | Bootstrap intervals | bootstrap samples of **lavaan**, **cSEM** and **plssem** |
 | Posterior summaries | posterior draws of **blavaan**, standardized by hand |
 | Moderated mediation | differences between predictions of two `lm()` models |
+| Standardized effects at W = 0 | coefficients of two `lm()` models, rescaled by hand |
 
 ## References
 

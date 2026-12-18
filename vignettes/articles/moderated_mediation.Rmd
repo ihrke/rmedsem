@@ -19,9 +19,11 @@ moderation effects (Preacher et al., 2007).
 
 Currently, `rmedsem` implements moderated mediation and mediated moderation.
 Both work with every backend whose models contain interaction terms, e.g.
-`modsem` and `plssem` models with latent interactions, or `lavaan` models with
-a product-indicator latent variable named after the two interacting variables
-(e.g. `OwnLookOwnPers`). The examples below use `modsem`.
+`modsem` and `plssem` models with latent interactions, or `lavaan` models with an
+interaction `X:W` of observed variables or with a product-indicator latent variable named
+after the two interacting variables (e.g. `OwnLookOwnPers`). The examples below use
+`modsem`; the [last one](#observed-variables-and-effects-at-other-values-of-the-moderator)
+uses observed variables and `lavaan`.
 Mediated moderation is available for cases
 corresponding to "Model 2" from Preacher et al., 2007 shown in the following graph:
 
@@ -52,13 +54,13 @@ semPlot::semPaths(plot_m,
 Mathematically, this model can be specified as 
 
 \begin{align*}
-M &= a_0 + a_1 X + a_2 W + a_3 (X \times W) + \varepsilon_M\\
-Y &= b_0 + b_1 M + b_2 X + b_3 W + b_4 (X \times W) + \varepsilon_Y
+M &= i_M + a X + a_2 W + a_3 (X \times W) + \varepsilon_M\\
+Y &= i_Y + b M + c X + c_2 W + c_3 (X \times W) + \varepsilon_Y
 \end{align*}
 
 where $X$ is the independent variable, $Y$ is the dependent variable, $M$ is the mediator, and $W$ is the moderator. The moderator and the interaction term $X \times W$ are included in the equations for $M$ and $Y$.
 
-To estimate moderated mediation and mediated moderation with `rmedsem`, we need to specify the model using the [`modsem`](https://modsem.org) package which estimates structural equation models with latent interaction terms. We specify and estimate the following model (corresponding to the conceptual model above) using the dataset `rmedsem::mchoice`:
+Here, the variables are latent. We therefore specify the model with the [`modsem`](https://modsem.org) package, which estimates structural equation models with latent interaction terms. We specify and estimate the following model (corresponding to the conceptual model above) using the dataset `rmedsem::mchoice`:
 
 
 ```{r}
@@ -107,14 +109,14 @@ mod.med
 
 ### What do the moderation effects mean?
 
-With the paths $a(w) = a_1 + a_3 w$ from `X` to `M` and $b_1$ from `M` to `Y`, the
-indirect effect at the value $w$ of the moderator is $IE(w) = (a_1 + a_3 w)\, b_1$.
+With the paths $a(w) = a + a_3 w$ from `X` to `M` and $b$ from `M` to `Y`, the
+indirect effect at the value $w$ of the moderator is $IE(w) = (a + a_3 w)\, b$.
 The output contains
 
 - the indirect, direct and total effects at $w = 0$, which is the mean of the latent
   moderator `OwnPers`, and
 - the moderation effects, which are the changes of these effects if $w$ increases from
-  0 to 1. For the indirect effect this is $IE(1) - IE(0) = a_3 b_1$, the index of
+  0 to 1. For the indirect effect this is $IE(1) - IE(0) = a_3 b$, the index of
   moderated mediation (Hayes, 2015).
 
 In our example, the indirect effect is `r fmt(coef(mod.med)[["indirect"]])` at the mean
@@ -123,8 +125,10 @@ of `OwnPers` and changes by `r fmt(coef(mod.med)[["indirect.moderation"]])` per 
 
 ### Relation to mediated moderation
 
-In this case the difference between a *moderated mediation* and *mediated moderation* is
-purely semantic. The indirect and total moderation effects of the moderated mediation
+In this model, where `OwnPers` does not moderate the path from `M` to `Y`, *moderated
+mediation* and *mediated moderation* give the same numbers but answer different
+questions: whether the indirect effect of `X` depends on `W`, or whether the effect of the
+interaction on `Y` is carried by `M`. The indirect and total moderation effects of the moderated mediation
 (`r fmt(coef(mod.med)[["indirect.moderation"]])` and
 `r fmt(coef(mod.med)[["total.moderation"]])`) are the same as the indirect and total
 effects of the interaction term in the mediated moderation
@@ -163,9 +167,46 @@ rmedsem(indep="OwnLook", dep="MentWell", med="SelfEst", mod=est2,
 ```
 
 Now both paths of the indirect effect are moderated, so that
-$IE(w) = (a_1 + a_3 w)(b_1 + b_5 w)$, where $b_5$ is the coefficient of $M \times W$,
+$IE(w) = (a + a_3 w)(b + b_3 w)$, where $b_3$ is the coefficient of $M \times W$,
 is not a linear function of $w$. The change $IE(1) - IE(0)$ then applies only to the step from 0 to 1. The
 output also contains the slope of the indirect effect at $w = 0$.
+
+## Observed variables and effects at other values of the moderator
+
+With observed variables, the model can be estimated with `lavaan` and an interaction term
+`X:W`. In the `hsbdemo` data, the effect of `math` on `read` may depend on the score in
+social studies (`socst`). Center X and W first, so that 0 is the mean:
+
+```{r}
+dat <- transform(hsbdemo, math = math - mean(math), socst = socst - mean(socst))
+model <- "
+  read ~ math + socst + math:socst
+  science ~ read + math + socst + math:socst
+"
+fit <- lavaan::sem(model, data = dat)
+out <- rmedsem(fit, indep = "math", med = "read", dep = "science",
+               moderator = "socst", seed = 1)
+summary(out)
+```
+
+The indirect, direct and total effects are those at `socst = 0`, here the mean. The
+moderation effects are their changes if `socst` increases by one point.
+
+For the effects at another value of W, subtract this value from W and fit the model
+again. For example, for one standard deviation below and above the mean:
+
+```{r}
+at <- c(low = -1, high = 1) * sd(dat$socst)
+sapply(at, function(w) {
+  fit.w <- lavaan::sem(model, data = transform(dat, socst = socst - w))
+  out.w <- rmedsem(fit.w, indep = "math", med = "read", dep = "science",
+                   moderator = "socst", seed = 1)
+  c(indirect = coef(out.w)[["indirect"]], confint(out.w, parm = "indirect")[1, ])
+})
+```
+
+A difference between these two effects is tested by the moderation effect, not by
+comparing which of them is significant.
 
 ## References
 
