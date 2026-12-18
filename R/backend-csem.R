@@ -29,10 +29,21 @@ check_csem_args <- function(nbootstrap, seed){
 med_structure.cSEMResults <- function(mod, ...){
   structural <- mod$Information$Model$structural
   path.idx <- which(structural == 1, arr.ind = TRUE)
+  rhs <- colnames(structural)[path.idx[, 2]]
+  # cSEM names interaction terms X.W; rmedsem uses X:W
+  int <- !rhs %in% rownames(structural)
+  rhs[int] <- gsub(".", ":", rhs[int], fixed=TRUE)
   list(package="cSEM", vars=rownames(structural),
-       paths=data.frame(lhs=rownames(structural)[path.idx[, 1]],
-                        rhs=colnames(structural)[path.idx[, 2]]))
+       paths=data.frame(lhs=rownames(structural)[path.idx[, 1]], rhs=rhs))
 }
+
+#' Names of paths in cSEM's tables
+#' @param paths data frame with columns `lhs` and `rhs` (interaction terms
+#'   as X:W)
+#' @return character vector, e.g. `"Y ~ X.W"`
+#' @noRd
+csem_names <- function(paths)
+  sprintf("%s ~ %s", paths$lhs, gsub(":", ".", paths$rhs, fixed=TRUE))
 
 #' @rdname rmedsem-backends
 #' @param nbootstrap (`cSEMResults`) the number of bootstrap samples
@@ -61,7 +72,7 @@ csem_resampled <- function(mod, paths, ...){
   if (!inherits(mod, "cSEMResults_resampled"))
     mod <- med_prepare(mod, ...)
   draws <- mod$Estimates$Estimates_resample$Estimates1$Path_estimates$Resampled
-  draws[, sprintf("%s ~ %s", paths$lhs, paths$rhs), drop=FALSE]
+  draws[, csem_names(paths), drop=FALSE]
 }
 
 #' @rdname rmedsem-backends
@@ -70,7 +81,7 @@ med_estimates.cSEMResults <- function(mod, paths, standardized = TRUE, ...){
   if (!inherits(mod, "cSEMResults_resampled"))
     mod <- med_prepare(mod, ...)
   tab <- cSEM::summarize(mod)$Estimates$Path_estimates
-  rows <- match(sprintf("%s ~ %s", paths$lhs, paths$rhs), tab$Name)
+  rows <- match(csem_names(paths), tab$Name)
   # see https://github.com/FloSchuberth/cSEM/issues/542 for the
   # variance-covariance matrix of the path estimates based on bootstrapping
   list(coef=data.frame(lhs=paths$lhs, rhs=paths$rhs, est=tab$Estimate[rows],

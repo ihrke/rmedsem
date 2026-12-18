@@ -70,8 +70,8 @@ standardized.}
 \item{moderator}{\code{NULL} (default) or a string, the name of the moderator W
 for moderated mediation. The model must contain an interaction of the
 moderator with \code{indep} (X -> M) and/or \code{med} (M -> Y), named \code{X:W},
-\code{W:X}, \code{XW} or \code{WX} (e.g. a product-indicator latent variable in
-\pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
+\code{W:X} (in \pkg{cSEM}: \code{X.W} or \code{W.X}), or \code{XW} or \code{WX} (e.g. a
+product-indicator latent variable in \pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
 the conditional indirect effect is IE(w) = (a + a3 w)(b + b3 w). The
 moderation of the indirect effect is reported as IE(1) - IE(0), the
 change if W increases from 0 to 1; if only a or only b is moderated, this

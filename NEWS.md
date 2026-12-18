@@ -104,6 +104,8 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* cSEM: moderated mediation works with interaction terms in cSEM's notation
+  (`X.W`); before, the moderator was reported as having no interaction term.
 * Paths of the mediation model that are fixed to a value give a clear error
   for all backends (lavaan, blavaan and modsem report fixed paths in the new
   optional column `free` of `med_structure()`; for other backends a

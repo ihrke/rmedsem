@@ -67,8 +67,8 @@ utils::globalVariables(c(
 #' @param moderator `NULL` (default) or a string, the name of the moderator W
 #'   for moderated mediation. The model must contain an interaction of the
 #'   moderator with `indep` (X -> M) and/or `med` (M -> Y), named `X:W`,
-#'   `W:X`, `XW` or `WX` (e.g. a product-indicator latent variable in
-#'   \pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
+#'   `W:X` (in \pkg{cSEM}: `X.W` or `W.X`), or `XW` or `WX` (e.g. a
+#'   product-indicator latent variable in \pkg{lavaan}). With the paths a + a3 W (X -> M) and b + b3 W (M -> Y),
 #'   the conditional indirect effect is IE(w) = (a + a3 w)(b + b3 w). The
 #'   moderation of the indirect effect is reported as IE(1) - IE(0), the
 #'   change if W increases from 0 to 1; if only a or only b is moderated, this

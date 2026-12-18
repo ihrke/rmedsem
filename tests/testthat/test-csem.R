@@ -126,3 +126,30 @@ test_that("cSEM: results are reproducible with set.seed() and seed", {
   expect_identical(run(seed = 7)$boot, run(seed = 7)$boot)
   expect_error(run(seed = -1), "'seed'")
 })
+
+test_that("cSEM: interaction terms in cSEM's notation (X.W)", {
+  skip_on_cran()
+  skip_if_not_installed("cSEM")
+  model <- "
+    OwnLook  =~ smv_attr_face + smv_attr_body + smv_sexy
+    SelfEst  =~ ses_satis + ses_qualities + ses_able_todo
+    MentWell =~ mwb_optimistic + mwb_useful + mwb_energy
+    smv =~ smv_kind + smv_caring + smv_understanding
+    SelfEst ~ OwnLook + smv + smv.OwnLook
+    MentWell ~ OwnLook + SelfEst + smv + smv.OwnLook
+  "
+  fit <- cSEM::csem(rmedsem::mchoice, model)
+  out <- rmedsem(fit, "OwnLook", "SelfEst", "MentWell", moderator = "smv",
+                 nbootstrap = 50, seed = 1)
+  # reference: cSEM's path estimates
+  pe <- cSEM::summarize(fit)$Estimates$Path_estimates
+  est <- setNames(pe$Estimate, pe$Name)
+  a3 <- est[["SelfEst ~ smv.OwnLook"]]
+  c3 <- est[["MentWell ~ smv.OwnLook"]]
+  b <- est[["MentWell ~ SelfEst"]]
+  m <- out$moderation
+  expect_equal(m$coefs$moi$coef, a3)
+  expect_equal(m$coefs$doi$coef, c3)
+  expect_equal(m$indirect.effect$coef, a3 * b)  # b3 = 0: IE(1) - IE(0) = a3 * b
+  expect_equal(m$total.effect$coef, a3 * b + c3)
+})
