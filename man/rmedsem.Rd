@@ -166,7 +166,8 @@ Further packages can be added, see \link{rmedsem-backends}.
 With a \code{moderator} W, the model must contain an interaction of W with X
 (X -> M) and/or with M (M -> Y). The term can be named \code{X:W}, \code{W:X} (in
 \pkg{cSEM}: \code{X.W}, \code{W.X}), or \code{XW} or \code{WX} (e.g. a product-indicator latent
-variable).
+variable). A variable \code{XW} is recognized by its name only, and a message says
+that it is used as the product.
 
 The indirect, direct and total effects are those at W = 0, which is the mean
 of latent and of centered observed moderators. This also holds for

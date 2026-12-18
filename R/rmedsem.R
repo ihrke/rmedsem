@@ -129,7 +129,8 @@ utils::globalVariables(c(
 #' With a `moderator` W, the model must contain an interaction of W with X
 #' (X -> M) and/or with M (M -> Y). The term can be named `X:W`, `W:X` (in
 #' \pkg{cSEM}: `X.W`, `W.X`), or `XW` or `WX` (e.g. a product-indicator latent
-#' variable).
+#' variable). A variable `XW` is recognized by its name only, and a message says
+#' that it is used as the product.
 #'
 #' The indirect, direct and total effects are those at W = 0, which is the mean
 #' of latent and of centered observed moderators. This also holds for
@@ -311,7 +312,9 @@ rmedsem <- function(mod, indep, med, dep,
   # model structure and paths
   med_check(mod, ...)
   struct <- med_structure(mod, ...)
-  indep <- get_correct_intterm(indep, struct$paths)
+  indep.term <- get_correct_intterm(indep, struct$paths)
+  note_product_variable(indep.term, indep)
+  indep <- indep.term
   med <- get_correct_intterm(med, struct$paths)
   dep <- get_correct_intterm(dep, struct$paths)
   check_mediation_model(vars=struct$vars, paths=struct$paths,
@@ -504,6 +507,9 @@ mediation_paths <- function(struct, indep, med, dep, moderator){
                           return_err=mod_c(x, moderator), lhs=lhs)
     paths <- rbind(paths, data.frame(role=c("a3", "b3", "c3"), lhs=c(med, dep, dep),
                                      rhs=c(term(indep, med), term(med, dep), term(indep, dep))))
+    found <- paths$rhs[4:6] %in% struct$paths$rhs
+    note_product_variable(paths$rhs[4:6][found],
+                          paste(c(indep, med, indep), moderator, sep=":")[found])
   }
   key <- function(l, r) paste(l, r, sep="\r")
   paths$exists <- key(paths$lhs, paths$rhs) %in% key(struct$paths$lhs, struct$paths$rhs)
@@ -518,6 +524,24 @@ mediation_paths <- function(struct, indep, med, dep, moderator){
                         "the indirect effect is not moderated."),
                  moderator, indep, med, med, moderator, indep, med, dep), call.=FALSE)
   paths
+}
+
+
+#' Message that variables are used as the products of two others
+#'
+#' A variable `XW` is recognized by its name only, so that it can also be a
+#' variable of its own (e.g. `pretest` with the variables `pre` and `test`).
+#' @param terms names of the terms in the model
+#' @param products the interactions they are used for, e.g. `"X:W"`
+#' @return `NULL` (invisibly)
+#' @noRd
+note_product_variable <- function(terms, products){
+  own <- !duplicated(terms) & !grepl(":", terms, fixed=TRUE) & grepl(":", products, fixed=TRUE)
+  if (any(own))
+    message(sprintf("Because of the name(s), %s.",
+                    paste(sprintf("'%s' is used as the product '%s'", terms[own], products[own]),
+                          collapse=" and ")))
+  invisible(NULL)
 }
 
 

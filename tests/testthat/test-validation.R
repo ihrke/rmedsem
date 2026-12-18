@@ -333,6 +333,9 @@ test_that("mediated moderation: products with their own scale give a warning", {
   d <- crossover_data(200)
   d$XW <- d$X * d$W
   fit <- lavaan::sem("M ~ X + W + XW\nY ~ M + X + W + XW", data = d)
+  # the user asks for X:W, the model has a variable XW
+  expect_message(rmedsem(fit, "X:W", "M", "Y", standardized = FALSE),
+                 "'XW' is used as the product 'X:W'")
   for (name in c("X:W", "XW")) {
     expect_warning(rmedsem(fit, name, "M", "Y"), "'XW' are not the effects of a change")
     expect_no_warning(rmedsem(fit, name, "M", "Y", standardized = FALSE))
@@ -423,4 +426,16 @@ test_that("results of a model with an X:M interaction carry a note and no RIT", 
   expect_match(s$effect.size.problems[["RIT"]], "interaction of X and M")
   expect_output(print(s), "which the effects\\s+ignore")
   expect_output(print(out), "RIT is not reported: the model has an interaction of X and M")
+})
+
+test_that("a variable with the name of a product is named in a message", {
+  set.seed(1)
+  d <- as.data.frame(matrix(rnorm(400), 100, 4, dimnames = list(NULL, c("pre", "test", "pretest", "e"))))
+  d$m <- 0.3 * d$pre + 0.3 * d$pretest + d$e
+  d$y <- 0.4 * d$m + 0.2 * d$pre + rnorm(100)
+  fit <- lavaan::sem("m ~ pre + test + pretest\ny ~ m + pre + test", data = d)
+  expect_message(rmedsem(fit, "pre", "m", "y", moderator = "test"),
+                 "'pretest' is used as the product 'pre:test'")
+  fit <- lavaan::sem(crossover_model, data = crossover_data(200))
+  expect_no_message(rmedsem(fit, "X", "M", "Y", moderator = "W"))
 })
