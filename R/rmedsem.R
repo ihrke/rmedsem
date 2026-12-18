@@ -480,15 +480,20 @@ mediation_paths <- function(struct, indep, med, dep, moderator){
   if (!is.null(moderator)) {
     if (!moderator %in% struct$vars)
       stop(sprintf("Moderator '%s' not found in the model.", moderator), call.=FALSE)
-    xw <- get_correct_intterm(mod_c(indep, moderator), struct$paths, error=FALSE,
-                              return_err=mod_c(indep, moderator))
-    mw <- get_correct_intterm(mod_c(med, moderator), struct$paths, error=FALSE,
-                              return_err=mod_c(med, moderator))
+    # each interaction term is looked up among the predictors of its outcome
+    term <- function(x, lhs)
+      get_correct_intterm(mod_c(x, moderator), struct$paths, error=FALSE,
+                          return_err=mod_c(x, moderator), lhs=lhs)
     paths <- rbind(paths, data.frame(role=c("a3", "b3", "c3"), lhs=c(med, dep, dep),
-                                     rhs=c(xw, mw, xw)))
+                                     rhs=c(term(indep, med), term(med, dep), term(indep, dep))))
   }
   key <- function(l, r) paste(l, r, sep="\r")
   paths$exists <- key(paths$lhs, paths$rhs) %in% key(struct$paths$lhs, struct$paths$rhs)
+  if (!is.null(struct$paths$free)) {
+    free <- struct$paths$free[match(key(paths$lhs, paths$rhs),
+                                    key(struct$paths$lhs, struct$paths$rhs))]
+    check_free_paths(paths[paths$exists & !free %in% TRUE, ])
+  }
   if (!is.null(moderator) && !any(paths$exists[paths$role %in% c("a3", "b3")]))
     stop(sprintf(paste0("The model contains no interaction term of moderator '%s' ",
                         "with '%s' or '%s' (e.g., '%s:%s')."),
@@ -521,6 +526,9 @@ path_estimates <- function(mod, paths, standardized, ...){
          "(a matrix with one row and column per path); see ?`rmedsem-backends`.",
          call.=FALSE)
   check_estimates(e, ex)
+  # backends that do not report fixed paths in med_structure(): a fixed path
+  # has a standard error of zero
+  check_free_paths(ex[e$coef$se == 0, ])
   coef <- se <- stats::setNames(numeric(nrow(paths)), paths$role)
   pvalue <- stats::setNames(rep(NA_real_, nrow(paths)), paths$role)
   coef[ex$role] <- e$coef$est
@@ -531,6 +539,20 @@ path_estimates <- function(mod, paths, standardized, ...){
   list(coef=coef, se=se, pvalue=pvalue, vcov=V,
        standardized=if (is.null(e$standardized)) standardized else isTRUE(e$standardized),
        prior=e$prior)
+}
+
+
+#' Stop for fixed paths
+#' @param fixed rows of the result of `mediation_paths()` that are fixed
+#' @return `NULL` (invisibly)
+#' @noRd
+check_free_paths <- function(fixed){
+  if (nrow(fixed) > 0)
+    stop(sprintf(paste0("The path(s) %s are fixed in the model. rmedsem() requires the ",
+                        "paths of the mediation model to be freely estimated."),
+                 paste(sprintf("'%s ~ %s'", fixed$lhs, fixed$rhs), collapse=", ")),
+         call.=FALSE)
+  invisible(NULL)
 }
 
 
@@ -555,7 +577,7 @@ check_estimates <- function(e, paths){
   if (!is.numeric(co$est) || any(!is.finite(co$est)))
     bad("estimates that are missing or not finite")
   if (!is.numeric(co$se) || any(!is.finite(co$se)) || any(co$se < 0))
-    bad("standard errors that are missing, not finite or negative")
+    bad("standard errors that are missing, not finite or negative (were standard errors computed?)")
   if (!(is.numeric(co$pvalue) || all(is.na(co$pvalue))) ||
       any(!is.na(co$pvalue) & (co$pvalue < 0 | co$pvalue > 1)))
     bad("p-values outside [0, 1]")

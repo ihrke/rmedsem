@@ -14,7 +14,8 @@
 #'   \item{`med_structure(mod, ...)`}{A list with elements `package` (name of
 #'     the estimation package, a string), `vars` (character vector with all
 #'     variables in the model) and `paths` (a data frame with columns `lhs`
-#'     and `rhs`, one row per regression path `lhs ~ rhs`). It is used to
+#'     and `rhs`, one row per regression path `lhs ~ rhs`, and optionally a
+#'     logical column `free`, `FALSE` for paths fixed to a value). It is used to
 #'     check that the mediation paths exist and to resolve the names of
 #'     interaction terms: an interaction of `X` and `W` may be called `X:W`,
 #'     `W:X`, `XW` or `WX`.}

@@ -152,31 +152,36 @@ mod_c <- function(...) {
 
 #' Name of an interaction term as used in the model
 #'
-#' An interaction of X and W may be called `X:W`, `W:X`, `XW` or `WX`.
+#' An interaction of X and W may be called `X:W`, `W:X` or, e.g. in
+#' product-indicator models of \pkg{modsem}, `XW` or `WX`. The names with
+#' `:` are preferred; if two names of the same kind are in the model, the
+#' term is ambiguous and an error is given.
 #' @param x a variable name; names without `:` are returned unchanged
-#' @param parTable a data frame with column `rhs`
+#' @param parTable a data frame with columns `lhs` and `rhs`
 #' @param error logical, whether to stop if the term is not found
 #' @param return_err value returned if the term is not found and `error` is
 #'   `FALSE`
+#' @param lhs `NULL` or the outcome(s) whose predictors are searched
 #' @return the name of the term in `parTable$rhs`
 #' @noRd
-get_correct_intterm <- function(x, parTable, error=TRUE, return_err=NULL) {
+get_correct_intterm <- function(x, parTable, error=TRUE, return_err=NULL, lhs=NULL) {
   if (length(x) != 1) stop("x must be a single string")
   else if (is.null(x) || !grepl(":", x)) return(x)
 
-  rhs <- parTable$rhs
+  rhs <- if (is.null(lhs)) parTable$rhs else parTable$rhs[parTable$lhs %in% lhs]
 
   x_z <- x
   z_x <- reverse_intterm(x_z)
-  xz <- str_remove(x_z, ":")
-  zx <- str_remove(z_x, ":")
-
-  if       (xz %in% rhs) xz
-  else if  (zx %in% rhs) zx
-  else if (x_z %in% rhs) x_z
-  else if (z_x %in% rhs) z_x
-  else if (error) stop(sprintf("Interaction term '%s' not found in the model.", x), call.=FALSE)
-  else return_err
+  for (cand in list(unique(c(x_z, z_x)), unique(str_remove(c(x_z, z_x), ":")))) {
+    found <- intersect(cand, rhs)
+    if (length(found) > 1)
+      stop(sprintf("The interaction term '%s' is ambiguous: the model contains %s.", x,
+                   paste(sprintf("'%s'", found), collapse=" and ")), call.=FALSE)
+    if (length(found) == 1)
+      return(found)
+  }
+  if (error) stop(sprintf("Interaction term '%s' not found in the model.", x), call.=FALSE)
+  return_err
 }
 
 

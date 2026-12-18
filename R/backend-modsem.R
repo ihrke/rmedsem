@@ -20,8 +20,10 @@ med_check.modsem <- function(mod, ...){
   tab <- modsem::parameter_estimates(mod)
   if (!is.null(tab$group) && length(unique(tab$group)) > 1)
     stop("Multi-group models are not supported by rmedsem().", call.=FALSE)
-  if (inherits(mod, "modsem_pi"))
+  if (inherits(mod, "modsem_pi")) {
     check_lavaan_groups(modsem::extract_lavaan(mod))
+    check_lavaan_se(modsem::extract_lavaan(mod))
+  }
   invisible(NULL)
 }
 
@@ -32,7 +34,9 @@ med_structure.modsem <- function(mod, ...){
   model.rows <- tab$op %in% c("=~", "~", "~~")
   list(package="modsem",
        vars=unique(c(tab$lhs[model.rows], tab$rhs[model.rows])),
-       paths=tab[tab$op == "~", c("lhs", "rhs")])
+       # fixed paths have no standard error (NA for LMS/QML, 0 otherwise)
+       paths=data.frame(lhs=tab$lhs[tab$op == "~"], rhs=tab$rhs[tab$op == "~"],
+                        free=!is.na(tab$se[tab$op == "~"]) & tab$se[tab$op == "~"] > 0))
 }
 
 #' @rdname rmedsem-backends

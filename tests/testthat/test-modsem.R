@@ -207,3 +207,18 @@ test_that("modsem LMS: equal labels are rejected for standardized estimates only
   a <- out$med.data$coefs$moi
   expect_equal(out$delta[["se"]], sqrt(4 * a^2 * V["a", "a"]), tolerance = 1e-8)
 })
+
+test_that("modsem: fixed paths give a clear error", {
+  skip_if_not_installed("modsem")
+  m <- "
+    OwnLook  =~ smv_attr_face + smv_attr_body + smv_sexy
+    SelfEst  =~ ses_satis + ses_qualities + ses_able_todo
+    MentWell =~ mwb_optimistic + mwb_useful + mwb_energy
+    SelfEst  ~ 0.3*OwnLook
+    MentWell ~ OwnLook + SelfEst"
+  for (method in c("lms", "dblcent")) {
+    fit <- modsem::modsem(m, data = rmedsem::mchoice, method = method)
+    expect_error(rmedsem(fit, "OwnLook", "SelfEst", "MentWell"),
+                 "'SelfEst ~ OwnLook' are fixed in the model", label = method)
+  }
+})

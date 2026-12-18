@@ -22,7 +22,19 @@ lavaan_structure <- function(mod, package){
   model.rows <- pt$op %in% c("=~", "~", "~~")
   list(package=package,
        vars=unique(c(pt$lhs[model.rows], pt$rhs[model.rows])),
-       paths=pt[pt$op == "~", c("lhs", "rhs")])
+       paths=data.frame(lhs=pt$lhs[pt$op == "~"], rhs=pt$rhs[pt$op == "~"],
+                        free=pt$free[pt$op == "~"] > 0))
+}
+
+#' Stop for lavaan models without standard errors
+#' @param mod a fitted `lavaan` model
+#' @return `NULL` (invisibly)
+#' @noRd
+check_lavaan_se <- function(mod){
+  if (identical(lavaan::lavInspect(mod, "options")$se, "none"))
+    stop("rmedsem() needs standard errors; the model was fitted with se = \"none\".",
+         call.=FALSE)
+  invisible(NULL)
 }
 
 #' Positions of the paths among the free parameters of a lavaan model
@@ -44,6 +56,7 @@ free_index <- function(pt, paths){
 #' @export
 med_check.lavaan <- function(mod, ...){
   check_lavaan_groups(mod)
+  check_lavaan_se(mod)
   if (!lavaan::lavInspect(mod, "converged"))
     warning("The lavaan model did not converge; results may not be trustworthy.",
             call.=FALSE)

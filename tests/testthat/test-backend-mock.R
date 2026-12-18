@@ -122,3 +122,36 @@ test_that("mock backend: estimates that break the contract are reported", {
   expect_error(run(unstd), "Upsilon requires standardized estimates")
   expect_s3_class(run(unstd, effect.size = c("RIT", "RID")), "rmedsem")
 })
+
+test_that("mock backend: fixed paths (standard error zero) give an error", {
+  fit <- mock_fit()
+  fit$paths$se[3] <- 0
+  expect_error(rmedsem(fit, indep = "X", med = "M", dep = "Y"),
+               "'Y ~ X' are fixed in the model")
+})
+
+test_that("interaction terms: exact names first, ambiguous names give an error", {
+  fit_with <- function(rhs_m, rhs_y) {
+    fit <- mock_fit()
+    fit$paths <- rbind(fit$paths,
+      data.frame(lhs = c(rep("M", length(rhs_m)), rep("Y", length(rhs_y))),
+                 rhs = c(rhs_m, rhs_y), est = 0.1, se = 0.05, pvalue = 0.05))
+    fit
+  }
+  # X:W preferred over the concatenated XW
+  set.seed(1)
+  out <- rmedsem(fit_with(c("W", "X:W", "XW"), "W"), indep = "X", med = "M", dep = "Y",
+                 moderator = "W", approach = "zlc")
+  expect_equal(out$moderation$coefs$moi$coef, 0.1)
+  # both orders in the same regression: ambiguous
+  expect_error(rmedsem(fit_with(c("W", "X:W", "W:X"), "W"), indep = "X", med = "M",
+                       dep = "Y", moderator = "W"), "ambiguous")
+  expect_error(rmedsem(fit_with(c("W", "XW", "WX"), "W"), indep = "X", med = "M",
+                       dep = "Y", moderator = "W"), "ambiguous")
+  # each regression is searched separately: W:X for Y, X:W for M
+  set.seed(1)
+  out <- rmedsem(fit_with(c("W", "X:W"), c("W", "W:X")), indep = "X", med = "M",
+                 dep = "Y", moderator = "W", approach = "zlc")
+  expect_equal(out$moderation$coefs$moi$coef, 0.1)
+  expect_equal(out$moderation$coefs$doi$coef, 0.1)
+})

@@ -104,6 +104,19 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* Paths of the mediation model that are fixed to a value give a clear error
+  for all backends (lavaan, blavaan and modsem report fixed paths in the new
+  optional column `free` of `med_structure()`; for other backends a
+  standard error of zero is taken as a fixed path). Before, modsem and
+  moderation paths in lavaan gave obscure errors.
+* lavaan models fitted with `se = "none"` give the error that rmedsem()
+  needs standard errors.
+* Interaction terms are looked up among the predictors of their outcome
+  only. The names `X:W` and `W:X` are preferred over the concatenated
+  names `XW` and `WX` (product-indicator models of modsem); before, the
+  concatenated names were preferred, so that a variable called e.g. `XW`
+  could be taken for the interaction. If both orders are in the model, the
+  term is ambiguous and an error is given.
 * lavaan with `se = "bootstrap"`: the variance-covariance matrix of the
   standardized paths combined the bootstrap standard errors (diagonal) with
   covariances from the delta-method transformation of the unstandardized

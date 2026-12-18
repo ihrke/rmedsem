@@ -309,6 +309,19 @@ test_that("fixed paths give a clear error", {
   fit <- lavaan::sem("read ~ math\n science ~ read + 0*math", data = rmedsem::hsbdemo)
   expect_error(rmedsem(fit, "math", "read", "science"),
                "'science ~ math' are fixed in the model")
+  # also with a moderator
+  set.seed(1)
+  d <- data.frame(x = rnorm(200), w = rnorm(200))
+  d$m <- 0.5 * d$x + 0.3 * d$x * d$w + rnorm(200)
+  d$y <- 0.4 * d$m + 0.2 * d$x + rnorm(200)
+  fit <- lavaan::sem("m ~ x + w + 0.3*x:w\n y ~ m + x", data = d)
+  expect_error(rmedsem(fit, "x", "m", "y", moderator = "w"), "'m ~ x:w' are fixed")
+})
+
+test_that("models without standard errors give an error", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo,
+                     se = "none")
+  expect_error(rmedsem(fit, "math", "read", "science"), "needs standard errors")
 })
 
 
