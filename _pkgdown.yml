@@ -16,16 +16,18 @@ template:
 
 
 reference:
-- title: Mediation analysis
+- title: "Analysis: mediation analysis of a fitted model"
   contents:
   - rmedsem
-- title: Working with the results
+- title: "Analysis: working with the results"
   contents:
   - rmedsem-methods
   - effect-sizes
   - plot.rmedsem
 - title: Extending rmedsem
-  desc: Backends for further estimation packages and further tests of the effects
+  desc: >
+    For developers: backends for further estimation packages and further tests of the
+    effects. These functions are not needed to run an analysis.
   contents:
   - rmedsem-backends
   - rmedsem-inference
@@ -35,3 +37,17 @@ reference:
   - hsbdemo
   - mchoice
   - workout
+
+articles:
+- title: Using rmedsem
+  navbar: ~
+  contents:
+  - methods
+  - articles/mediation_technical
+  - articles/estimation_methods
+  - articles/moderated_mediation
+  - articles/working_with_results
+- title: Extending rmedsem
+  navbar: Extending rmedsem
+  contents:
+  - extending

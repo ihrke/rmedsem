@@ -1,0 +1,278 @@
+---
+title: "Methods in rmedsem"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Methods in rmedsem}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette describes what `rmedsem()` computes: the effects, the tests, the
+rules that determine the type of mediation, the effect sizes, and the limits of
+each. We use a model with observed variables as the example:
+
+```{r setup}
+library(rmedsem)
+
+mod <- lavaan::sem("read ~ math
+                    science ~ read + math", data = hsbdemo)
+out <- rmedsem(mod, indep = "math", med = "read", dep = "science", seed = 1)
+```
+
+## Effects
+
+`rmedsem()` uses three regression paths of a fitted structural equation model
+(SEM) with an independent variable X, a mediator M and a dependent variable Y:
+
+| Path | Coefficient |
+|:-----|:------------|
+| X -> M | a |
+| M -> Y, adjusted for X | b |
+| X -> Y, adjusted for M | c |
+
+From these, it computes
+
+- the **indirect effect** a * b,
+- the **direct effect** c, and
+- the **total effect** a * b + c.
+
+```{r}
+coef(out)
+```
+
+The model can contain other variables, such as covariates or further mediators.
+One call analyses one mediator. If there are other directed paths from X to Y,
+for example through a second mediator, a * b + c is not the total effect of X on
+Y. `rmedsem()` then gives a warning and does not interpret the ratio of the
+indirect to the total effect.
+
+## Assumptions
+
+The effects are functions of regression coefficients. They can be read as causal
+effects only under assumptions that the data cannot confirm:
+
+- no unmeasured confounding of X and M, of X and Y, and of M and Y,
+- no confounder of M and Y that is itself affected by X,
+- the correct direction of the paths,
+- linear relationships, without an interaction of X and M.
+
+In addition, the estimates and standard errors rely on the assumptions of the
+estimator that was used to fit the model. `rmedsem()` does not refit or check the
+model, except for convergence. The fit of the model should be assessed with the
+estimating package first.
+
+The mediator and the dependent variable must be continuous (observed or latent).
+X can be continuous or binary. For an ordered categorical M or Y in **lavaan**,
+the paths are effects on the latent response variable, and `rmedsem()` gives a
+warning.
+
+## Tests of the indirect effect
+
+| Method | Standard error | Interval |
+|:-------|:---------------|:---------|
+| `"sobel"` | $\sqrt{b^2 s_a^2 + a^2 s_b^2}$ | normal |
+| `"delta"` | $\sqrt{g' V g}$ | normal |
+| `"montc"` | standard deviation of the Monte-Carlo samples | percentile |
+| `"boot"` | standard deviation of the bootstrap samples | percentile |
+| `"bayes"` | standard deviation of the posterior draws | equal-tailed or highest density |
+
+Here, $s_a$ and $s_b$ are the standard errors of a and b, $V$ is the
+variance-covariance matrix of the paths, and $g$ is the gradient of the effect,
+which is (b, a) for the indirect effect.
+
+The methods that are used by default depend on the model:
+
+- If the model has bootstrap samples (**cSEM**, **plssem**, and **lavaan** models
+  fitted with `se = "bootstrap"`): Sobel, delta and bootstrap.
+- If it has posterior draws (**blavaan**): the posterior summary.
+- Otherwise: Sobel, delta and Monte-Carlo.
+
+The argument `inference` selects other methods, including user-defined test
+functions (see `vignette("extending", package = "rmedsem")`).
+
+### Covariance of the paths
+
+The Sobel test ignores the covariance of a and b. The delta method and the
+Monte-Carlo test use it:
+
+```{r}
+V <- lavaan::lavInspect(mod, "vcov.std.all")[1:2, 1:2]
+V
+a <- out$med.data$coefs$moi
+b <- out$med.data$coefs$dom
+c(sobel = sqrt(b^2 * V[1, 1] + a^2 * V[2, 2]),
+  delta = sqrt(drop(c(b, a) %*% V %*% c(b, a))))
+c(sobel = out$sobel[["se"]], delta = out$delta[["se"]])
+```
+
+With observed variables and uncorrelated error terms, the unstandardized estimates of
+a and b are uncorrelated,
+and the two tests agree. Standardization, latent variables and equality
+constraints make them correlated. The covariance of a * b and c also matters for
+the total effect, which is therefore never tested with the Sobel test.
+
+### Percentile and normal intervals
+
+The distribution of a product of two estimates is skewed unless both are large
+compared to their standard errors. The Sobel and delta tests assume a normal
+distribution. The percentile intervals of the Monte-Carlo and bootstrap tests do
+not.
+
+For these two tests, `rmedsem()` also reports a z-value and a p-value, computed as
+estimate / standard error. This p-value is a normal approximation and can disagree
+with the interval. **The interval decides**: the indirect effect counts as
+significant if the interval at level `1 - p.threshold` excludes zero. For the Sobel
+and delta tests, this is the same as p < `p.threshold`.
+
+### The primary method
+
+Several methods can be reported side by side, but one of them, the primary method,
+is used for the Zhao, Lynch & Chen approach, for the total effect and for the
+effect sizes. By default this is the last user-defined method, or else the first
+available of posterior, bootstrap, Monte-Carlo, delta and Sobel. The argument
+`primary` selects another one.
+
+## Type of mediation
+
+Both approaches combine significance tests. In the tables, + means significant and
+- not significant at `p.threshold`.
+
+### Baron and Kenny, adapted for SEM
+
+This is the procedure of Baron and Kenny (1986) as adapted for SEM by Iacobucci et
+al. (2007). Unlike the original, it does not require a significant total effect.
+
+| a | b | Sobel test | c | Result |
+|:-:|:-:|:----------:|:-:|:-------|
+| at least one - | | any | any | no evidence of mediation |
+| + | + | + | - | complete mediation |
+| + | + | + | + | partial mediation |
+| + | + | - | + | partial mediation |
+| + | + | - | - | partial mediation |
+
+In the last two rows, the procedure reports partial mediation although the
+indirect effect is not significant in the Sobel test. The output points this out.
+
+### Zhao, Lynch & Chen
+
+This approach (Zhao, Lynch & Chen, 2010) uses the test of the indirect effect with
+the primary method, and the test of the direct effect.
+
+| Indirect effect | c | Signs | Result |
+|:---------------:|:-:|:------|:-------|
+| + | - | | indirect-only (full) mediation |
+| + | + | same | complementary (partial) mediation |
+| + | + | opposite | competitive (partial) mediation |
+| - | + | | direct-only nonmediation |
+| - | - | | no-effect nonmediation |
+
+### Interpreting the type
+
+- The types summarize significance tests. A nonsignificant direct effect does not
+  show that the direct effect is zero, and a nonsignificant indirect effect does
+  not show that there is no mediation. Both depend on the sample size.
+- The two approaches can disagree, because they use different tests. The estimates
+  and intervals are more informative than the type.
+- If a test is not available, for example because a p-value is missing, the type is
+  `"indeterminate"`.
+
+## Standardization
+
+By default, the effects are computed from completely standardized coefficients: X,
+M and Y have a standard deviation of 1. `standardized = FALSE` uses the original
+units. **cSEM**, **plssem** and **blavaan** results are always standardized.
+
+For a binary X, unstandardized effects are easier to interpret: they are
+differences between the two groups.
+
+With a moderator, the default is `standardized = FALSE`, because packages differ in
+how they standardize an interaction term. The standard deviation of X * W is in
+general not the product of the standard deviations of X and W.
+
+## Effect sizes
+
+| Effect size | Definition | Not interpreted if |
+|:------------|:-----------|:-------------------|
+| `RIT()` | a b / (a b + c) | a b and c have opposite signs, the standardized total effect is below 0.2, or there are other paths from X to Y |
+| `RID()` | \|a b\| / \|c\| | c is not significant |
+| `Upsilon()` | $a^2 b^2$ from standardized coefficients | |
+
+- **RIT** is the proportion of the total effect that is mediated. With opposite
+  signs it is not a proportion and can be negative or larger than 1. For a small
+  total effect it is unstable.
+- **RID** compares the indirect to the direct effect. It has no upper limit and is
+  unstable if the direct effect is close to zero.
+- **Upsilon** (Lachowicz, Preacher & Kelley, 2018) is the variance in Y explained
+  indirectly by X through M. The adjusted version, which is the default, reduces
+  its bias: $(a^2 - s_a^2)(b^2 - s_b^2)$. Because it uses squared coefficients, it
+  does not show the direction of the effect.
+
+## Bayesian models
+
+For **blavaan** models, the effects are computed for each posterior draw. Because a,
+b and c come from the same draw, their posterior dependence is kept. The output
+contains
+
+- the posterior mean and standard deviation,
+- the posterior probabilities of a positive and a negative effect, P(>0) and P(<0),
+- the evidence ratios ER+ = P(>0) / P(<0) and ER- = P(<0) / P(>0), and
+- an equal-tailed credible interval, or with `hdi = TRUE` a highest density interval.
+
+These are not significance tests, and the type of mediation is not classified.
+
+## Moderated mediation
+
+If a moderator W interacts with X in the equation of M, with M in the equation of
+Y, or with X in the equation of Y, the paths depend on the value w of W:
+
+$$a(w) = a + a_3 w, \quad b(w) = b + b_3 w, \quad c(w) = c + c_3 w.$$
+
+Three quantities should be distinguished:
+
+- The **conditional indirect effect** is the indirect effect at one value of W:
+  $IE(w) = (a + a_3 w)(b + b_3 w)$. The indirect, direct and total effects in the
+  output are those at W = 0.
+- The **moderation contrast** is the change of the indirect effect if W increases
+  from 0 to 1: $IE(1) - IE(0) = a b_3 + a_3 b + a_3 b_3$. This is what `rmedsem()`
+  reports as the indirect moderation effect.
+- The **index of moderated mediation** (Hayes, 2015) is the slope of IE(w), if IE(w)
+  is linear in w. If only one of the paths a and b is moderated, the index equals
+  the contrast.
+
+If both paths are moderated, IE(w) is a quadratic function of w and there is no
+single index: the contrast between other values of W is different. `rmedsem()` then
+also reports the slope at W = 0, which is $a b_3 + a_3 b$.
+
+As the main effects refer to W = 0, an observed moderator should be centered, or
+coded so that 0 is a meaningful value.
+
+## Models that are not supported
+
+- Multi-group and multilevel models.
+- Models in which a, b or c is fixed or missing.
+- Models without standard errors.
+- Effects through several mediators in sequence, or the sum of several indirect
+  effects. Each mediator can be analysed separately.
+
+## References
+
+Baron, R. M., & Kenny, D. A. (1986). The moderator-mediator variable distinction in
+social psychological research: Conceptual, strategic, and statistical
+considerations. *Journal of Personality and Social Psychology*, 51(6), 1173-1182.
+
+Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate
+Behavioral Research*, 50(1), 1-22.
+
+Iacobucci, D., Saldanha, N., & Deng, X. (2007). A meditation on mediation: Evidence
+that structural equations models perform better than regressions. *Journal of
+Consumer Psychology*, 17(2), 139-153.
+
+Lachowicz, M. J., Preacher, K. J., & Kelley, K. (2018). A novel measure of effect
+size for mediation analysis. *Psychological Methods*, 23(2), 244-261.
+
+Zhao, X., Lynch, J. G., & Chen, Q. (2010). Reconsidering Baron and Kenny: Myths and
+truths about mediation analysis. *Journal of Consumer Research*, 37(2), 197-206.

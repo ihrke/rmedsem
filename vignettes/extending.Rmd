@@ -72,8 +72,10 @@ med_structure.lm_mediation <- function(mod, ...) {
 with columns `lhs`, `rhs`, `est`, `se` and `pvalue`, and the
 variance-covariance matrix `vcov` of the estimates. Standardized
 coefficients are obtained by fitting the regressions to the standardized
-data. The two regressions are estimated separately, so the covariance of
-coefficients from different regressions is zero.
+data. We set the covariance of coefficients from different regressions to
+zero. This is not a consequence of estimating them separately, but an
+assumption of the model: the error terms of the two equations are
+uncorrelated.
 
 ```{r}
 med_estimates.lm_mediation <- function(mod, paths, standardized = TRUE, ...) {
@@ -123,14 +125,18 @@ summary(out)
 confint(out)
 ```
 
-The estimates agree with those of the same model estimated with
-**lavaan**:
+The point estimates agree with those of the same model estimated with
+**lavaan**. This does not hold for the standard errors of standardized
+estimates: our toy backend treats the standard deviations of the variables
+as known, while **lavaan** takes into account that they are estimated.
 
 ```{r}
 mod <- lavaan::sem("read ~ math\nscience ~ read + math", data = hsbdemo)
 set.seed(1)
-coef(rmedsem(mod, indep = "math", med = "read", dep = "science"))
+out.lavaan <- rmedsem(mod, indep = "math", med = "read", dep = "science")
+coef(out.lavaan)
 coef(out)
+c(lavaan = out.lavaan$delta[["se"]], lm = out$delta[["se"]])
 ```
 
 ### Optional extractors
