@@ -38,7 +38,7 @@ med_structure.cSEMResults <- function(mod, ...){
   # cSEM names interaction terms X.W; rmedsem uses X:W
   int <- !rhs %in% rownames(structural)
   rhs[int] <- gsub(".", ":", rhs[int], fixed=TRUE)
-  list(package="cSEM", vars=rownames(structural),
+  list(package="cSEM", vars=union(rownames(structural), rhs),
        paths=data.frame(lhs=rownames(structural)[path.idx[, 1]], rhs=rhs))
 }
 

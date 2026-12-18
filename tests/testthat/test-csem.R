@@ -158,6 +158,12 @@ test_that("cSEM: interaction terms in cSEM's notation (X.W)", {
   expect_equal(m$coefs$doi$coef, c3)
   expect_equal(m$indirect.effect$coef, a3 * b)  # b3 = 0: IE(1) - IE(0) = a3 * b
   expect_equal(m$total.effect$coef, a3 * b + c3)
+  # mediated moderation, with the interaction written in both orders
+  for (x in c("smv:OwnLook", "OwnLook:smv")) {
+    out <- rmedsem(fit, x, "SelfEst", "MentWell", nbootstrap = 50, seed = 1)
+    expect_equal(out$boot[["coef"]], a3 * b)
+    expect_equal(out$direct.effect[["coef"]], c3)
+  }
 })
 
 test_that("cSEM: its own arguments are not reported as unused", {
