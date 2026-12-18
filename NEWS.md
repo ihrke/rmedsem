@@ -107,6 +107,14 @@ the comments of the editor of the Journal of Statistical Software.
   matrix give an error instead of being set to zero, and equality-
   constrained paths are handled as for lavaan (for standardized LMS and QML
   estimates they give an error).
+* User-defined inference methods cannot use the names of elements of the
+  result (e.g. `med.data`, `prior`, `ci.level`) or of built-in methods; before,
+  such names could overwrite parts of the result.
+* `effect_gradient()` (and so the Sobel and delta tests) gives an error for
+  gradients without names, with unknown names or with non-finite values;
+  before, an unnamed gradient gave a standard error of 0.
+* The exported test functions check `level`, `est` and `draws`. `mcreps`
+  must be at least 2.
 * lavaan: a fixed path X -> M, M -> Y or X -> Y gives a clear error instead
   of "subscript out of bounds".
 

@@ -68,7 +68,7 @@ check_ci_level <- function(x, name="ci.two.tailed"){
 resolve_mcreps <- function(mcreps){
   if (is.null(mcreps))
     return(5000L)
-  check_count(mcreps, "mcreps")
+  check_count(mcreps, "mcreps", min=2)
   mcreps
 }
 
@@ -205,4 +205,33 @@ other_routes <- function(paths, indep, med, dep){
   walk(indep, indep)
   setdiff(routes, c(paste(indep, dep, sep=" -> "),
                     paste(indep, med, dep, sep=" -> ")))
+}
+
+
+#' Check the arguments of a test function
+#'
+#' @param est estimates: a list with a named numeric `coef` and a square
+#'   `vcov` with one row per element of `coef`
+#' @param level interval level
+#' @param draws `NULL` or a matrix of draws with a column per element of
+#'   `est$coef`
+#' @return `NULL` (invisibly); stops with an informative error
+#' @noRd
+check_test_args <- function(est, level, draws = NULL){
+  check_ci_level(level, "level")
+  if (!is.list(est) || !is.numeric(est$coef) || is.null(names(est$coef)) ||
+      any(!nzchar(names(est$coef))))
+    stop("'est$coef' must be a named numeric vector of path coefficients.", call.=FALSE)
+  if (anyNA(est$coef))
+    stop("'est$coef' must not contain missing values.", call.=FALSE)
+  k <- length(est$coef)
+  V <- est$vcov
+  if (!is.numeric(V) || !identical(dim(as.matrix(V)), c(k, k)) || anyNA(V))
+    stop(sprintf("'est$vcov' must be a numeric %d x %d matrix without missing values.",
+                 k, k), call.=FALSE)
+  if (!is.null(draws) &&
+      (!is.matrix(draws) || !all(names(est$coef) %in% colnames(draws))))
+    stop("'draws' must be a matrix with one named column per path coefficient.",
+         call.=FALSE)
+  invisible(NULL)
 }

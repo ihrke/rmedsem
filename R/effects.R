@@ -114,7 +114,18 @@ effect_gradient <- function(effect, theta){
     }
   } else {
     g <- effect$gradient(theta)
-    g <- g[names(g) %in% names(grad)]
+    if (!is.numeric(g) || is.null(names(g)) || any(!nzchar(names(g))))
+      stop(sprintf(paste0("The gradient of effect '%s' must return a named numeric vector ",
+                          "(names as in the path coefficients, e.g. c(a = ..., b = ...))."),
+                   effect$name), call.=FALSE)
+    unknown <- setdiff(names(g), names(grad))
+    if (length(unknown) > 0)
+      stop(sprintf("The gradient of effect '%s' has unknown element(s) %s; the paths are %s.",
+                   effect$name, paste(sprintf("'%s'", unknown), collapse=", "),
+                   paste(sprintf("'%s'", names(grad)), collapse=", ")), call.=FALSE)
+    if (anyDuplicated(names(g)) || any(!is.finite(g)))
+      stop(sprintf("The gradient of effect '%s' must have unique names and finite values.",
+                   effect$name), call.=FALSE)
     grad[names(g)] <- g
   }
   grad

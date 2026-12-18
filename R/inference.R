@@ -141,6 +141,7 @@ require_draws <- function(draws, type, method){
 #' @rdname rmedsem-inference
 #' @export
 med_test_sobel <- function(effect, est, draws = NULL, level = 0.95, ...){
+  check_test_args(est, level)
   g <- effect_gradient(effect, est$coef)
   se <- sqrt(sum(g^2 * diag(as.matrix(est$vcov))))
   wald_test(effect$fun(est$coef), se, level)
@@ -149,6 +150,7 @@ med_test_sobel <- function(effect, est, draws = NULL, level = 0.95, ...){
 #' @rdname rmedsem-inference
 #' @export
 med_test_delta <- function(effect, est, draws = NULL, level = 0.95, ...){
+  check_test_args(est, level)
   g <- effect_gradient(effect, est$coef)
   se <- sqrt(drop(t(g) %*% est$vcov %*% g))
   wald_test(effect$fun(est$coef), se, level)
@@ -158,6 +160,7 @@ med_test_delta <- function(effect, est, draws = NULL, level = 0.95, ...){
 #' @export
 med_test_montecarlo <- function(effect, est, draws = NULL, level = 0.95, R = 5000,
                                 theta = NULL, ...){
+  check_test_args(est, level)
   if (is.null(theta)) {
     theta <- montecarlo_draws(est, R)
   } else if (!is.matrix(theta) || !all(names(est$coef) %in% colnames(theta))) {
@@ -183,6 +186,7 @@ montecarlo_draws <- function(est, R){
 #' @export
 med_test_bootstrap <- function(effect, est, draws, level = 0.95, ...){
   draws <- require_draws(draws, "bootstrap", "bootstrap")
+  check_test_args(est, level, draws)
   sample_test(effect$fun(est$coef), effect$fun(draws), level)
 }
 
@@ -191,6 +195,7 @@ med_test_bootstrap <- function(effect, est, draws, level = 0.95, ...){
 med_test_posterior <- function(effect, est, draws, level = 0.95, hdi = FALSE, ...){
   check_flag(hdi, "hdi")
   draws <- require_draws(draws, "posterior", "posterior")
+  check_test_args(est, level, draws)
   samples <- effect$fun(draws)
   coef <- mean(samples)
   se <- stats::sd(samples)
@@ -270,14 +275,28 @@ resolve_inference <- function(inference, draws, mcreps, hdi){
   names(methods) <- nms
   if (anyDuplicated(nms))
     stop("The methods in 'inference' must have different names.", call.=FALSE)
-  reserved <- c("package", "standardized", "nobs", "vars", "direct.effect",
-                "total.effect", "effect.size", "moderation", "classification")
-  if (any(names(methods) %in% reserved))
+  # user-defined methods are stored under their name in the result: they must
+  # not use the name of another element of the result or of a built-in method
+  custom <- names(methods)[vapply(inference, is.function, logical(1))]
+  clash <- intersect(custom, names(builtin_methods))
+  if (length(clash) > 0)
+    stop(sprintf("User-defined test functions must not have the names of built-in methods (%s).",
+                 paste(sprintf("'%s'", clash), collapse=", ")), call.=FALSE)
+  if (any(names(methods) %in% result_fields))
     stop(sprintf("The method names %s are reserved.",
-                 paste(sprintf("'%s'", intersect(names(methods), reserved)), collapse=", ")),
+                 paste(sprintf("'%s'", intersect(names(methods), result_fields)), collapse=", ")),
          call.=FALSE)
   methods
 }
+
+#' Names of the elements of an rmedsem result (other than the tests)
+#' @noRd
+result_fields <- c("package", "standardized", "nobs", "ci.level", "ci.type", "posterior",
+                   "vars", "est.methods", "zlc.method", "primary", "significant",
+                   "other.routes", "direct.effect", "total.effect", "med.approach",
+                   "med.data", "classification", "moderation", "effect.size", "prior",
+                   "nboot", "mcreps")
+
 
 #' Built-in test as a function f(effect, est, draws, level)
 #' @param method one of `"sobel"`, `"delta"`, `"montc"`, `"boot"`, `"bayes"`

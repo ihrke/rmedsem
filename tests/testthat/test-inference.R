@@ -283,3 +283,63 @@ test_that("med_test_montecarlo() checks theta", {
   expect_error(med_test_montecarlo(med_effects()$indirect, est, theta = 1:3),
                "'theta' must be a matrix")
 })
+
+
+# --- checks of the extension API ---
+
+test_that("user-defined methods cannot use reserved or built-in names", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  f <- function(effect, est, draws, level, ...) med_test_delta(effect, est, draws, level)
+  for (nm in c("ci.level", "zlc.method", "med.data", "prior", "significant")) {
+    inf <- list("sobel")
+    inf[[nm]] <- f
+    expect_error(rmedsem(fit, "math", "read", "science", inference = inf), "reserved")
+  }
+  for (nm in c("bayes", "boot", "montecarlo")) {
+    inf <- list("sobel")
+    inf[[nm]] <- f
+    expect_error(rmedsem(fit, "math", "read", "science", inference = inf),
+                 "names of built-in methods")
+  }
+})
+
+test_that("the reserved names cover all elements of the result", {
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo,
+                     se = "bootstrap", bootstrap = 50, iseed = 1)
+  out <- rmedsem(fit, "math", "read", "science")
+  expect_true(all(setdiff(names(out), out$est.methods) %in% result_fields))
+  set.seed(1)
+  n <- 300
+  x <- rnorm(n)
+  w <- rnorm(n)
+  m <- 0.5 * x + 0.3 * x * w + rnorm(n)
+  y <- 0.4 * m + rnorm(n)
+  mfit <- lavaan::sem("m ~ x + w + xw\n y ~ m + x", data = data.frame(x, w, m, y, xw = x * w))
+  out <- rmedsem(mfit, "x", "m", "y", moderator = "w")
+  expect_true(all(setdiff(names(out), out$est.methods) %in% result_fields))
+})
+
+test_that("malformed gradients give an error", {
+  est <- list(coef = c(a = 1, b = 2), vcov = diag(2))
+  unnamed <- med_effect("product", \(p) p$a * p$b, \(p) c(p$b, p$a))
+  expect_error(med_test_delta(unnamed, est), "named numeric vector")
+  misspelled <- med_effect("product", \(p) p$a * p$b, \(p) c(a = p$b, bb = p$a))
+  expect_error(med_test_delta(misspelled, est), "unknown element\\(s\\) 'bb'")
+  # a correct gradient gives the analytic delta SE
+  good <- med_effect("product", \(p) p$a * p$b, \(p) c(a = p$b, b = p$a))
+  expect_equal(med_test_delta(good, est)[["se"]], sqrt(5))
+})
+
+test_that("the exported test functions check their arguments", {
+  ind <- med_effects()$indirect
+  est <- list(coef = c(a = 1, b = 2), vcov = diag(2))
+  for (f in list(med_test_sobel, med_test_delta, med_test_montecarlo))
+    expect_error(f(ind, est, level = -0.9), "'level' must be")
+  expect_error(med_test_delta(ind, list(coef = c(1, 2), vcov = diag(2))), "named numeric")
+  expect_error(med_test_delta(ind, list(coef = c(a = 1, b = 2), vcov = diag(3))),
+               "2 x 2 matrix")
+  draws <- structure(matrix(1, 10, 1, dimnames = list(NULL, "a")), type = "bootstrap")
+  expect_error(med_test_bootstrap(ind, est, draws), "one named column per path")
+  fit <- lavaan::sem("read ~ math\n science ~ read + math", data = rmedsem::hsbdemo)
+  expect_error(rmedsem(fit, "math", "read", "science", mcreps = 1), "'mcreps'")
+})
