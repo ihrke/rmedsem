@@ -16,6 +16,7 @@
 \alias{med_check.blavaan}
 \alias{med_structure.blavaan}
 \alias{med_estimates.blavaan}
+\alias{med_prepare.blavaan}
 \alias{med_draws.blavaan}
 \alias{med_check.modsem}
 \alias{med_structure.modsem}
@@ -30,6 +31,7 @@
 \alias{med_structure}
 \alias{med_structure.default}
 \alias{med_estimates}
+\alias{med_estimates.default}
 \alias{med_draws}
 \alias{med_draws.default}
 \alias{med_check}
@@ -68,6 +70,8 @@
 
 \method{med_estimates}{blavaan}(mod, paths, standardized = TRUE, ...)
 
+\method{med_prepare}{blavaan}(mod, ...)
+
 \method{med_draws}{blavaan}(mod, paths, standardized = TRUE, ...)
 
 \method{med_check}{modsem}(mod, ...)
@@ -93,6 +97,8 @@ med_structure(mod, ...)
 \method{med_structure}{default}(mod, ...)
 
 med_estimates(mod, paths, standardized = TRUE, ...)
+
+\method{med_estimates}{default}(mod, paths, standardized = TRUE, ...)
 
 med_draws(mod, paths, standardized = TRUE, ...)
 

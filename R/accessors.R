@@ -278,7 +278,7 @@ summary.rmedsem <- function(object, ...) {
 #' @rdname rmedsem-methods
 #' @export
 print.summary.rmedsem <- function(x, digits = 3, ...) {
-  check_count(digits, "digits")
+  check_count(digits, "digits", max=15)
   cat(with(x$vars, sprintf("Mediation analysis: '%s' -> '%s' -> '%s'\n", indep, med, dep)))
   cat(sprintf("Estimated with '%s' (%s)%s\n\n", x$package,
               ifelse(x$standardized, "standardized", "unstandardized"),

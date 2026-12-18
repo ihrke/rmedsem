@@ -159,3 +159,21 @@ test_that("cSEM: interaction terms in cSEM's notation (X.W)", {
   expect_equal(m$indirect.effect$coef, a3 * b)  # b3 = 0: IE(1) - IE(0) = a3 * b
   expect_equal(m$total.effect$coef, a3 * b + c3)
 })
+
+test_that("cSEM: its own arguments are not reported as unused", {
+  skip_on_cran()
+  skip_if_not_installed("cSEM")
+  fit <- cSEM::csem(rmedsem::mchoice, mchoice_simple)
+  expect_no_warning(rmedsem(fit, "OwnLook", "SelfEst", "MentWell", nbootstrap = 50, seed = 1))
+  expect_warning(rmedsem(fit, "OwnLook", "SelfEst", "MentWell", nboot = 50, seed = 1),
+                 "'nboot' are not used")
+})
+
+test_that("cSEM: inadmissible solutions give a warning", {
+  skip_on_cran()
+  skip_if_not_installed("cSEM")
+  fit <- cSEM::csem(rmedsem::mchoice, mchoice_simple)
+  expect_no_warning(med_check(fit))
+  local_mocked_bindings(verify = function(...) c("1" = FALSE, "2" = TRUE), .package = "cSEM")
+  expect_warning(med_check(fit), "inadmissible")
+})

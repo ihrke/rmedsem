@@ -222,3 +222,11 @@ test_that("modsem: fixed paths give a clear error", {
                  "'SelfEst ~ OwnLook' are fixed in the model", label = method)
   }
 })
+
+test_that("modsem: non-convergence gives a warning", {
+  skip_if_not_installed("modsem")
+  fit <- regression_fit("modsem_simple")
+  expect_no_warning(med_check(fit))
+  fit$convergence <- FALSE
+  expect_warning(med_check(fit), "did not converge")
+})

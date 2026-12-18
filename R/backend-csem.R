@@ -9,6 +9,11 @@ med_check.cSEMResults <- function(mod, nbootstrap = 1000, seed = NULL, ...){
   if (!inherits(mod, "cSEMResults_default"))
     stop("Only single-group, first-order cSEM models (class 'cSEMResults_default') ",
          "are supported by rmedsem().", call.=FALSE)
+  # cSEM::verify() is TRUE for each problem found
+  problems <- unclass(cSEM::verify(mod))
+  if (any(problems, na.rm=TRUE))
+    warning("The cSEM model did not converge or is inadmissible; see cSEM::verify().",
+            call.=FALSE)
   invisible(NULL)
 }
 

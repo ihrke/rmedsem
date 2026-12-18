@@ -392,8 +392,8 @@ is_bayes <- function(res)
 #' @rdname rmedsem-methods
 #' @export
 print.rmedsem <- function(x, digits=3, indent=3, ci_moderation=FALSE, ...){
-  check_count(digits, "digits")
-  check_count(indent, "indent", min=0)
+  check_count(digits, "digits", max=15)
+  check_count(indent, "indent", min=0, max=40)
   check_flag(ci_moderation, "ci_moderation")
   print_header(x)
   if (is_bayes(x)) {

@@ -104,6 +104,18 @@ the comments of the editor of the Journal of Statistical Software.
 
 ## Bug fixes
 
+* Convergence is checked in the same way for all backends: blavaan warns
+  for a single chain, R-hat values that are missing or above 1.05, and
+  effective sample sizes below 100 (before, a missing R-hat gave an error
+  and the effective sample size was not checked); cSEM and plssem warn for
+  non-converged or inadmissible solutions, modsem for non-converged models.
+* Arguments in `...` that no extractor of the model's class uses (e.g.
+  `seed` for a lavaan model) give a warning instead of being silently
+  ignored, as does `hdi = TRUE` for models without posterior draws. `digits`
+  and `indent` of the print methods are bounded, and `med_estimates()` has
+  a default method with a clear error.
+* blavaan: the standardized posterior is computed once per analysis
+  (`med_prepare()`), which halves the run time.
 * Failed or inadmissible bootstrap samples are reported: the result stores
   the number of requested samples (`nboot.requested`) and of usable samples
   (`nboot`), and a warning is given if fewer than 90% are usable. cSEM drops

@@ -338,6 +338,7 @@ rmedsem <- function(mod, indep, med, dep,
   check_ci_level(ci.two.tailed)
   mcreps <- resolve_mcreps(mcreps)
   check_flag(hdi, "hdi")
+  check_dots(mod, names(list(...)))
   if (!is.null(moderator)) {
     check_string(moderator, "moderator")
     if (standardized)
@@ -392,6 +393,9 @@ rmedsem <- function(mod, indep, med, dep,
   methods <- resolve_inference(inference, draws, mcreps, hdi)
   # Bayesian analysis: decided by the draws of the model, not the method names
   bayes <- identical(attr(draws, "type"), "posterior")
+  if (hdi && !bayes)
+    warning("'hdi' is only used for models with posterior draws (Bayesian models) ",
+            "and is ignored.", call.=FALSE)
   frequentist <- intersect(names(methods), c("sobel", "delta", "montc", "boot"))
   if (bayes && length(frequentist) > 0)
     stop(sprintf(paste0("The model has posterior draws (Bayesian model): the frequentist ",

@@ -173,3 +173,17 @@ test_that("mock backend: failed bootstrap samples are reported", {
                  "Only 60 of 100 bootstrap samples \\(60%\\)")
   expect_equal(c(out$nboot, out$nboot.requested), c(60, 100))
 })
+
+test_that("smaller argument checks", {
+  fit <- mock_fit()
+  expect_error(med_estimates(structure(list(), class = "foo"), data.frame()),
+               "no med_estimates\\(\\) method for objects of class 'foo'")
+  expect_warning(rmedsem(fit, indep = "X", med = "M", dep = "Y", seed = 1),
+                 "'seed' are not used for models of class 'mockfit'")
+  expect_warning(rmedsem(fit, indep = "X", med = "M", dep = "Y", hdi = TRUE),
+                 "'hdi' is only used")
+  out <- rmedsem(fit, indep = "X", med = "M", dep = "Y")
+  expect_error(print(out, digits = 100), "between 1 and 15")
+  expect_error(print(out, indent = 1000), "between 0 and 40")
+  expect_error(print(summary(out), digits = 16), "between 1 and 15")
+})

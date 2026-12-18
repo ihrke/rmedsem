@@ -108,6 +108,13 @@ med_estimates <- function(mod, paths, standardized = TRUE, ...)
 
 #' @rdname rmedsem-backends
 #' @export
+med_estimates.default <- function(mod, paths, standardized = TRUE, ...)
+  stop(sprintf(paste0("There is no med_estimates() method for objects of class '%s'; ",
+                      "see ?`rmedsem-backends`."),
+               paste(class(mod), collapse="', '")), call.=FALSE)
+
+#' @rdname rmedsem-backends
+#' @export
 med_draws <- function(mod, paths, standardized = TRUE, ...)
   UseMethod("med_draws")
 

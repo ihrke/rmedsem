@@ -17,8 +17,9 @@ setup_blavaan <- function() {
   suppressWarnings({
     blav_mod <<- blavaan::bsem(mod.txt, data = lavaan::PoliticalDemocracy,
                                std.lv = TRUE, meanstructure = TRUE,
-                               n.chains = 1, save.lvs = TRUE,
-                               burnin = 250, sample = 250, seed = 1)
+                               n.chains = 2, save.lvs = TRUE,
+                               burnin = 500, sample = 1500, seed = 1,
+                               bcontrol = list(refresh = 0))
   })
   blav_mod
 }
@@ -201,4 +202,14 @@ test_that("blavaan: RID uses the credible interval of the direct effect", {
   expect_match(effect_size_problem(out, "RID"), "95% CI of the direct effect .* includes 0")
   out$direct.effect[c("lower", "upper", "pval")] <- c(0.1, 0.3, 0.2)
   expect_null(effect_size_problem(out, "RID"))
+})
+
+test_that("blavaan: convergence warnings for a single short chain", {
+  skip_on_cran()
+  skip_if_not_installed("blavaan")
+  fit <- regression_fit("blavaan")  # one chain, 250 samples
+  w <- testthat::capture_warnings(med_check(fit))
+  expect_match(w, "single chain", all = FALSE)
+  expect_match(w, "effective sample size is below 100", all = FALSE)
+  expect_no_warning(med_check(setup_blavaan()))
 })

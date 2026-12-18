@@ -140,8 +140,22 @@ med_check.blavaan <- function(mod, ...){
   if (!requireNamespace("blavaan", quietly = TRUE))
     stop("Package 'blavaan' is required for this model. Please install it.", call.=FALSE)
   check_lavaan_groups(mod)
-  if (max(blavaan::blavInspect(mod, "rhat")) > 1.05)
-    warning("Some Rhat>1.05, check convergence!", call.=FALSE)
+  if (blavaan::blavInspect(mod, "n.chains") < 2)
+    warning("The blavaan model has a single chain; convergence cannot be checked ",
+            "with R-hat. Use several chains (n.chains).", call.=FALSE)
+  rhat <- blavaan::blavInspect(mod, "rhat")
+  if (any(is.na(rhat)))
+    warning("R-hat is not available for some parameters of the blavaan model; ",
+            "check convergence.", call.=FALSE)
+  else if (any(rhat > 1.05))
+    warning(sprintf("R-hat > 1.05 for some parameters of the blavaan model (max. %.3f); ",
+                    max(rhat)), "check convergence.", call.=FALSE)
+  neff <- blavaan::blavInspect(mod, "neff")
+  if (any(!is.na(neff) & neff < 100))
+    warning(sprintf(paste0("The effective sample size is below 100 for some parameters ",
+                           "of the blavaan model (min. %.0f); posterior summaries may be ",
+                           "imprecise. Use more samples."), min(neff, na.rm=TRUE)),
+            call.=FALSE)
   invisible(NULL)
 }
 
@@ -163,9 +177,19 @@ med_estimates.blavaan <- function(mod, paths, standardized = TRUE, ...){
 
 #' @rdname rmedsem-backends
 #' @export
+med_prepare.blavaan <- function(mod, ...){
+  # the standardized posterior is computed once (it is slow)
+  attr(mod, "rmedsem_stdpost") <- blavaan::standardizedposterior(mod)
+  mod
+}
+
+#' @rdname rmedsem-backends
+#' @export
 med_draws.blavaan <- function(mod, paths, standardized = TRUE, ...){
   # always standardized
-  draws <- blavaan::standardizedposterior(mod)
+  draws <- attr(mod, "rmedsem_stdpost")
+  if (is.null(draws))
+    draws <- blavaan::standardizedposterior(mod)
   draws_matrix(draws[, sprintf("%s~%s", paths$lhs, paths$rhs), drop=FALSE],
                "posterior")
 }

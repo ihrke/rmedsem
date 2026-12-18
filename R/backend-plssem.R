@@ -13,6 +13,12 @@ med_check.PlsModel <- function(mod, ...){
   if (!NROW(plssem::boot(mod)) || all(is.na(tab$se[tab$op == "~"])))
     stop("The plssem model must be estimated with bootstrapping, ",
          "e.g., pls(..., bootstrap = TRUE).", call.=FALSE)
+  if (isFALSE(mod@status$convergence))
+    warning("The plssem model did not converge; results may not be trustworthy.",
+            call.=FALSE)
+  if (isFALSE(mod@status$is.admissible))
+    warning("The plssem solution is inadmissible; results may not be trustworthy.",
+            call.=FALSE)
   invisible(NULL)
 }
 

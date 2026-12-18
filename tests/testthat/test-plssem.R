@@ -252,3 +252,15 @@ test_that("plssem: moderated mediation is tested with the bootstrap samples", {
                unname(quantile(index, c(0.025, 0.975))))
   expect_output(print(out), "OwnLook -> SelfEst -> MentWell \\| OwnPers")
 })
+
+test_that("plssem: non-convergence and inadmissible solutions give warnings", {
+  skip_on_cran()
+  skip_if_not_installed("plssem")
+  fit <- regression_fit("plssem")
+  expect_no_warning(med_check(fit))
+  fit@status$convergence <- FALSE
+  expect_warning(med_check(fit), "did not converge")
+  fit@status$convergence <- TRUE
+  fit@status$is.admissible <- FALSE
+  expect_warning(med_check(fit), "inadmissible")
+})

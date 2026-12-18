@@ -23,6 +23,12 @@ med_check.modsem <- function(mod, ...){
   if (inherits(mod, "modsem_pi")) {
     check_lavaan_groups(modsem::extract_lavaan(mod))
     check_lavaan_se(modsem::extract_lavaan(mod))
+    if (!lavaan::lavInspect(modsem::extract_lavaan(mod), "converged"))
+      warning("The modsem model did not converge; results may not be trustworthy.",
+              call.=FALSE)
+  } else if (isFALSE(mod$convergence)) {
+    warning("The modsem model did not converge; results may not be trustworthy.",
+            call.=FALSE)
   }
   invisible(NULL)
 }

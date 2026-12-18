@@ -44,10 +44,46 @@ check_flag <- function(x, name){
 
 #' @rdname check_string
 #' @noRd
-check_count <- function(x, name, min=1){
-  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x != round(x) || x < min)
-    stop(sprintf("'%s' must be a single integer >= %d.", name, min), call.=FALSE)
+check_count <- function(x, name, min=1, max=Inf){
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x != round(x) || x < min ||
+      x > max)
+    stop(if (is.finite(max)) sprintf("'%s' must be a single integer between %d and %d.",
+                                     name, min, max)
+         else sprintf("'%s' must be a single integer >= %d.", name, min), call.=FALSE)
   invisible(x)
+}
+
+
+#' Warn about arguments in ... that no extractor uses
+#'
+#' The arguments in `...` of [rmedsem()] are passed to the extractor
+#' functions; an argument that none of the extractor methods for the
+#' class of `mod` has (e.g. `seed` for a lavaan model) is ignored.
+#' @param mod the fitted model
+#' @param dots names of the arguments in `...`
+#' @return `NULL` (invisibly)
+#' @noRd
+check_dots <- function(mod, dots){
+  dots <- dots[nzchar(dots)]
+  if (length(dots) == 0)
+    return(invisible(NULL))
+  generics <- c("med_check", "med_structure", "med_prepare", "med_estimates",
+                "med_draws", "med_nobs")
+  used <- character(0)
+  for (g in generics)
+    for (cl in c(class(mod), "default")) {
+      m <- utils::getS3method(g, cl, optional=TRUE)
+      if (!is.null(m)) {
+        used <- c(used, names(formals(m)))
+        break
+      }
+    }
+  unused <- setdiff(dots, used)
+  if (length(unused) > 0)
+    warning(sprintf("Argument(s) %s are not used for models of class '%s' and are ignored.",
+                    paste(sprintf("'%s'", unused), collapse=", "), class(mod)[1]),
+            call.=FALSE)
+  invisible(NULL)
 }
 
 #' @rdname check_string
