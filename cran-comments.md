@@ -16,8 +16,9 @@ See NEWS.md for details.
 0 errors | 0 warnings | 1 note
 
 * Examples with CPU or elapsed time > 5s: `rmedsem`. The examples that take
-  this long are in `\donttest{}`; they fit models with the suggested packages
-  (most of the time is used by the Bayesian model fitted with 'blavaan').
+  this long are in `\donttest{}`; they fit and bootstrap small models
+  with 'lavaan' and each of the suggested estimation packages (about 20s in
+  total; the Bayesian model fitted with 'blavaan' takes about 9s).
 
 ## Test environments
 
