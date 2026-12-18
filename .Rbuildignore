@@ -8,7 +8,6 @@
 ^\.github$
 ^data-raw$
 ^vignettes/articles$
-^test_rmedsem_example_models$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
 ^dev$
