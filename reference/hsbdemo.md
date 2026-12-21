@@ -71,7 +71,7 @@ A data frame with 200 rows and 13 columns:
 ## Source
 
 UCLA Statistical Methods and Data Analytics,
-<https://stats.oarc.ucla.edu/stat/data/hsbdemo.dta>
+stats.oarc.ucla.edu/stat/data/hsbdemo.dta
 
 ## Examples
 
