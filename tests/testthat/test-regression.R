@@ -46,8 +46,9 @@ changed <- list(
 )
 
 # tolerance for deterministic quantities, by case
+# (lavaan: results differ by about 1e-8 between platforms)
 backend_tol <- list(
-  lavaan_std = 1e-8, lavaan_unstd = 1e-8, lavaan_latent = 1e-8,
+  lavaan_std = 1e-6, lavaan_unstd = 1e-6, lavaan_latent = 1e-6,
   csem = 1e-8, blavaan_et = 1e-8, blavaan_hdi = 1e-8,
   plssem = 1e-6, plssem_mcpls = 0.05,
   modsem_simple = 0.02, modsem_medmod = 0.02, modsem_modmed = 0.02
@@ -73,6 +74,12 @@ for (name in names(regression_cases)) {
     skip_on_cran()
     case <- regression_cases[[name]]
     for (p in case$pkg) skip_if_not_installed(p)
+    # the posterior draws of the same seed differ between versions of rstan
+    # and platforms; the references were made with rstan 2.32.7 on Linux
+    if (case$fit == "blavaan") {
+      skip_on_ci()
+      skip_if(utils::packageVersion("rstan") != "2.32.7", "rstan is not 2.32.7")
+    }
     # modsem <= 1.0.24 corrected the standardized interaction effect in one
     # equation only (modsem issue 205), and the references contain this error;
     # newer versions are tested in test-modsem.R
