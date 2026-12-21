@@ -15,15 +15,20 @@ See NEWS.md for details.
 
 0 errors | 0 warnings | 1 note
 
-* Examples with CPU or elapsed time > 5s: `rmedsem`. The examples that take
-  this long are in `\donttest{}`; they fit and bootstrap small models
-  with 'lavaan' and each of the suggested estimation packages (about 20s in
-  total; the Bayesian model fitted with 'blavaan' takes about 9s).
+* Possibly misspelled words in DESCRIPTION: Iacobucci, et, al. These are
+  correct: "Iacobucci et al. (2007)" is a reference.
+
+With `--run-donttest`, there is also a note on examples with CPU or elapsed
+time > 5s for `rmedsem`. These examples are in `\donttest{}`; they fit and
+bootstrap small models with 'lavaan' and each of the suggested estimation
+packages (about 30s in total).
 
 ## Test environments
 
-* local Ubuntu 25.04, R 4.5.3 (`R CMD check --as-cran --run-donttest`, and
-  `R CMD check` with `_R_CHECK_DEPENDS_ONLY_=true`)
+* local Ubuntu 25.04, R 4.5.3 (`R CMD check --as-cran --run-donttest`)
+* GitHub Actions: Ubuntu (R-devel and R-release), macOS (R-release),
+  Windows (R-release)
+* win-builder (R-devel)
 
 ## Reverse dependencies
 

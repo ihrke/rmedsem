@@ -113,7 +113,7 @@
 #' }
 #'
 #' @source UCLA Statistical Methods and Data Analytics,
-#'   <https://stats.oarc.ucla.edu/stat/data/hsbdemo.dta>
+#'   stats.oarc.ucla.edu/stat/data/hsbdemo.dta
 #'
 #' @examples
 #' str(hsbdemo)
